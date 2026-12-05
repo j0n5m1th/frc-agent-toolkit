@@ -87,7 +87,6 @@ async def test_status_before_any_run_is_idle_and_output_says_to_start(client):
     assert (await call(client, "sim_stop"))["hint"].startswith("No sim has run")
 
 
-@pytest.mark.slow
 async def test_the_run_stops_itself_after_run_s(client):
     await call(client, "sim_start", {"wait_s": 30, "run_s": 1})
     await asyncio.sleep(2)

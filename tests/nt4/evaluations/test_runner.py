@@ -149,7 +149,6 @@ def test_student_evaluation_forces_read_only_fake_robot(tmp_path, monkeypatch):
     assert {key: env[key] for key in safety_environment(None)} == safety_environment(None)
 
 
-@pytest.mark.slow
 @pytest.mark.parametrize("phase", [0.0, 2.5, 4.9])
 async def test_student_scenarios_match_a_real_fake_robot(monkeypatch, phase):
     from fastmcp import Client

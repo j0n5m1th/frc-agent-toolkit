@@ -97,7 +97,6 @@ def test_no_server_gives_a_clear_error_and_no_file(tmp_path, capsys):
     assert "no NetworkTables server" in capsys.readouterr().err and not out.exists()
 
 
-@pytest.mark.slow
 def test_a_real_run_against_the_practice_robot_writes_questions_the_runner_accepts(tmp_path):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))

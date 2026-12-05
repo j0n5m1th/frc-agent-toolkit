@@ -3,8 +3,6 @@
 import asyncio
 import json
 
-import pytest
-
 from frc_mcp_sim.run import SimRun
 from frc_mcp_sim.session import session
 from frc_mcp_sim.tools.console_tools import sim_output, sim_status
@@ -42,7 +40,6 @@ async def test_the_four_tools_answer_when_called_directly(project):
     assert stopped["exit_code"] == 0 or "exit_expected" in stopped  # a killed run exits non-zero, and the reply says that is normal
 
 
-@pytest.mark.slow
 async def test_a_start_that_is_still_building_carries_the_last_lines(project):
     started = json.loads((await sim_start({"scenario": "never_ready"}, None, 1, None, None)).content[0].text)
     assert started["state"] == "starting" and "Not ready after 1 s" in started["hint"]

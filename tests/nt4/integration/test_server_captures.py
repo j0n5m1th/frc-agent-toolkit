@@ -62,7 +62,6 @@ async def test_capture_summary_changes_samples(client, nt_server):
         await client.call_tool("nt4_capture_query", {"capture_id": cid})
 
 
-@pytest.mark.slow
 async def test_default_rate_limits_updates(client, nt_server):
     task = asyncio.create_task(drive(nt_server, "/r/x", range(400), 0.005))
     r = j(await client.call_tool("nt4_watch", {"topics": ["/r/x"], "duration_s": 1.0}))
