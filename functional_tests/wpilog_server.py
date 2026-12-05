@@ -8,7 +8,8 @@ from fake_log import (
 from harness import OUTPUT, Report, call, client
 
 TOOLS = {"wpilog_close", "wpilog_get_values", "wpilog_list", "wpilog_open", "wpilog_query", "wpilog_text",
-         "wpilog_topics", "wpilog_when", "wpilog_diff", "wpilog_sync"}
+         "wpilog_topics", "wpilog_when", "wpilog_diff", "wpilog_sync", "wpilog_scan", "wpilog_swerve", "wpilog_power",
+         "wpilog_mechanism", "wpilog_correlate", "wpilog_pose"}
 
 
 async def run(keep: bool = False) -> bool:
@@ -19,7 +20,7 @@ async def run(keep: bool = False) -> bool:
     build(60.0).save(folder / "practice60.wpilog")  # the same match, twice as long: its settings are the same
     try:
         async with client("mcp-wpilib-wpilog", {"WPILOG_DIR": str(folder)}) as c:
-            report.check("offers exactly the 10 documented tools", {t.name for t in await c.list_tools()} == TOOLS)
+            report.check(f"offers exactly the {len(TOOLS)} documented tools", {t.name for t in await c.list_tools()} == TOOLS)
 
             report.check("offers the three prompts", {p.name for p in await c.list_prompts()} == {"review_match", "find_problems", "scan_match"})
 
