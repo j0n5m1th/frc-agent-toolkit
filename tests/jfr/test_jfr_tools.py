@@ -60,7 +60,7 @@ async def test_comparing_a_recording_with_itself_shows_no_net_change(client, mak
 
 async def test_a_running_jvm_can_be_found_and_recorded(client, running_jvm, rec_dir):
     jvms = await call(client, "jfr_list", {"kind": "jvms", "name_contains": "Work.java"})
-    assert [j["pid"] for j in jvms["jvms"]] == [running_jvm.pid]
+    assert running_jvm.pid in [j["pid"] for j in jvms["jvms"]]  # other parallel workers may run their own Work.java
     out = await call(client, "jfr_record", {"pid": running_jvm.pid, "seconds": 2, "label": "attach"})
     assert out["file"].startswith("attach-") and (rec_dir / out["file"]).stat().st_size > 0
     summary = await call(client, "jfr_summary", {"file": out["file"]})
