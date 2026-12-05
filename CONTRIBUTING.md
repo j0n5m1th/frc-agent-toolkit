@@ -39,7 +39,7 @@ You need [Git](https://git-scm.com/install/) and [uv](https://docs.astral.sh/uv/
 git clone https://github.com/j0n5m1th/frc-agent-toolkit.git
 cd frc-agent-toolkit
 uv sync --project plugins/frc --group dev
-uv run --project plugins/frc --group dev python -m pytest -q -n 4   # about 2.5 minutes (serial 4.5)
+uv run --project plugins/frc --group dev python -m pytest -q -n 4   # about 2.5 minutes on Windows (4.5 serial)
 uv run --project plugins/frc --group dev mypy
 uv run --project plugins/frc --group dev ruff check plugins/frc tests evaluations functional_tests
 ```

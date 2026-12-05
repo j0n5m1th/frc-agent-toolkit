@@ -1,10 +1,10 @@
 """The VS Code command tools and the prompt driven directly, without an MCP client."""
 
-import asyncio
 import json
 
 import pytest
 from fastmcp.exceptions import ToolError
+from wait_helpers import wait_until
 
 from frc_mcp_vscode import runner
 from frc_mcp_vscode.prompts import check_build
@@ -58,10 +58,8 @@ async def test_a_tool_is_started_once_and_left_running(project):
     assert first["ok"] is True and first["running"] is True and first["pid"]
     assert again["pid"] == first["pid"] and again["hint"] == "Glass is already running."
     log = project / "args.log"
-    for _ in range(100):  # the fake tool writes its log a moment after it starts; a busy machine can be slow
-        if log.exists() and log.read_text(encoding="utf-8").strip():
-            break
-        await asyncio.sleep(0.1)
+    # the fake tool writes its log a moment after it starts; a busy machine can be slow
+    assert await wait_until(lambda: log.exists() and log.read_text(encoding="utf-8").strip(), timeout=10)
     assert log.read_text(encoding="utf-8").splitlines() == ["Glass --console=plain"]
 
 

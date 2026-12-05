@@ -6,16 +6,21 @@ import subprocess
 import sys
 
 import ntcore
+import pytest
 from envelope_helpers import j
+from wait_helpers import wait_until  # noqa: F401  (re-exported for the nt4 tests)
 
 from frc_mcp_nt4.errors import NT4Error
 from frc_mcp_nt4.session import session
 
 # FRC teams may use TCP/UDP 5800-5810, so the tests stay inside it. Each pytest-xdist worker (gw0, gw1, ...) gets its
-# own pair: PORT for NT4 and PORT + 1 for NT3. That fits 5 workers (5800-5809); 5810 is left alone for a real robot.
-_WORKER = int(os.environ.get("PYTEST_XDIST_WORKER", "gw0")[2:])
-assert _WORKER < 5, "the NT4 tests have port pairs for 5 workers; run pytest with -n 5 or fewer"
-PORT = 5800 + 2 * _WORKER
+# own NT4 port. That fits 10 workers (5800-5809); 5810 is left alone for a real robot.
+PORT_BASE = 5800
+MAX_WORKERS = 10
+_worker = int(os.environ.get("PYTEST_XDIST_WORKER", "gw0").removeprefix("gw"))  # unset without -n: the only worker
+if _worker >= MAX_WORKERS:
+    pytest.exit(f"The NT4 tests have ports for {MAX_WORKERS} workers (5800-5809). Run pytest with -n {MAX_WORKERS} or fewer.", returncode=4)
+PORT = PORT_BASE + _worker
 
 
 def publish(srv, name, type_str, value):
@@ -130,13 +135,6 @@ def watch_idle(session) -> list[float]:
 NT4_MAIN = "from frc_mcp_nt4.spec import main; main()"  # what `mcp-wpilib-nt4` runs: for `python -c`, there is no `python -m` any more
 
 
-async def wait_until(predicate, timeout=8.0, step=0.1):
-    end = asyncio.get_running_loop().time() + timeout
-    while asyncio.get_running_loop().time() < end:
-        if predicate():
-            return True
-        await asyncio.sleep(step)
-    return False
 
 
 def toolset_listing(toolset: str) -> subprocess.CompletedProcess:

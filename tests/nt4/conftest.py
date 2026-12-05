@@ -36,7 +36,7 @@ def allow_test_writes(monkeypatch):
 def nt_server(tmp_path):
     srv = ntcore.NetworkTableInstance.create()
     # persistent topics make ntcore save a file; an empty name would write ./.tmp into the repo
-    srv.startServer(persist_filename=str(tmp_path / "nt.json"), listen_address="127.0.0.1", port3=PORT + 1, port4=PORT)
+    srv.startServer(persist_filename=str(tmp_path / "nt.json"), listen_address="127.0.0.1", port3=0, port4=PORT)  # NT4 only
     yield srv
     session.disconnect()
     ntcore.NetworkTableInstance.destroy(srv)
