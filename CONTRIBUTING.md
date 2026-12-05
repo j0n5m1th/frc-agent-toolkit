@@ -39,12 +39,12 @@ You need [Git](https://git-scm.com/install/) and [uv](https://docs.astral.sh/uv/
 git clone https://github.com/j0n5m1th/frc-agent-toolkit.git
 cd frc-agent-toolkit
 uv sync --project plugins/frc --group dev
-uv run --project plugins/frc --group dev python -m pytest -q   # about 4.5 minutes (measured on Windows)
+uv run --project plugins/frc --group dev python -m pytest -q -n 4   # about 2.5 minutes (serial 4.5)
 uv run --project plugins/frc --group dev mypy
 uv run --project plugins/frc --group dev ruff check plugins/frc tests evaluations functional_tests
 ```
 
-Run from the repository root (quick loop: add `-m "not slow"`, about 3.5 minutes, it skips the few tests that wait on real time; CI runs all; one package: `... python -m pytest tests/systemcore -q`). Run all three before a pull request. `frc-mcp doctor` checks your setup without touching a robot; `frc-mcp demo robot` and `frc-mcp demo log` make practice data. `functional_tests/cli.py` runs the installed servers end to end (about a minute; optional).
+Run from the repository root (quick loop: add `-m "not slow"`, about 3.5 minutes, it skips tests that wait on real time; CI runs all; one package: `... python -m pytest tests/systemcore -q`). Run all three before a pull request. `frc-mcp doctor` checks your setup without touching a robot; `frc-mcp demo robot` and `frc-mcp demo log` make practice data. `functional_tests/cli.py` runs the installed servers end to end (about a minute; optional).
 
 To try the plugin from your clone, run `claude --plugin-dir plugins/frc`, then `/mcp` to switch off servers you do not need, and check it with `claude plugin validate plugins/frc`. Never leave a server running: stop the fake robot or simulation you start.
 
