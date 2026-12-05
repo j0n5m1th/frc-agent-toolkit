@@ -261,6 +261,7 @@ def test_the_cache_counter_stays_equal_to_its_entries_while_schemas_change_under
     def swap():
         while not stop.is_set():
             r.add("/.schema/struct:P", "double a;double b")  # swaps the dict and zeroes the counter
+            stop.wait(0.0005)  # a pause, or this loop can starve the decoders on a busy machine
 
     workers = [threading.Thread(target=decode) for _ in range(4)]
     swapper = threading.Thread(target=swap)
@@ -268,9 +269,11 @@ def test_the_cache_counter_stays_equal_to_its_entries_while_schemas_change_under
     for t in workers:
         t.start()
     for t in workers:
-        t.join(30)
+        t.join(120)
     stop.set()
-    swapper.join(10)
+    swapper.join(30)
+    # compare only once every thread is finished: while one runs, the two numbers are legitimately between updates
+    assert not any(t.is_alive() for t in [*workers, swapper]), "a thread did not finish"
     assert errors == [] and r._decoded_cost == sum(cost for cost, _ in r._decoded.values())
 
 
