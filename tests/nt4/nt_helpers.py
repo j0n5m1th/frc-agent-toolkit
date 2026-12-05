@@ -11,7 +11,8 @@ from envelope_helpers import j
 from frc_mcp_nt4.errors import NT4Error
 from frc_mcp_nt4.session import session
 
-PORT = 5899
+# One port block per pytest-xdist worker (gw0, gw1, ...), so parallel workers never share a listener.
+PORT = 5899 + 10 * int(os.environ.get("PYTEST_XDIST_WORKER", "gw0")[2:])
 
 
 def publish(srv, name, type_str, value):

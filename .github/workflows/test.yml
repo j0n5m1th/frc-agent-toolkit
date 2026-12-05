@@ -60,7 +60,7 @@ jobs:
       - name: Install
         run: uv sync --project plugins/frc --group dev --frozen --python 3.13
       - name: Run tests
-        run: uv run --project plugins/frc --group dev --python 3.13 python -m pytest -q -p no:cacheprovider
+        run: uv run --project plugins/frc --group dev --python 3.13 python -m pytest -q -p no:cacheprovider -n auto
 
   plugin-validate:
     name: Plugin validate (advisory)
