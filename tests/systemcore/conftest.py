@@ -23,6 +23,8 @@ def isolated(tmp_path, monkeypatch):
                  "SYSTEMCORE_PASSWORD", "SYSTEMCORE_WIFI_PASSWORD", "SYSTEMCORE_RADIO_PASSWORD", "SYSTEMCORE_PORTS"):
         monkeypatch.delenv(name, raising=False)
     config._file_values.clear()
+    yield
+    config._file_values.clear()  # a settings file one test loaded must not decide "unset" for a test in another folder that runs next on this worker
 
 
 @pytest.fixture
