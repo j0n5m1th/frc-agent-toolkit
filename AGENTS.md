@@ -8,7 +8,7 @@ Eleven small MCP servers for FRC robot teams (live NetworkTables, `.wpilog` file
 
 ## Commands and layout
 
-The commands (`uv sync`, pytest, mypy, ruff; run from the repository root; the full pytest run takes about 4.5 minutes, `-m "not slow"` about 3.5), the "where do I change X" table and the folder map are in [CONTRIBUTING.md](CONTRIBUTING.md#contribute-code-and-docs). The design reasons and import rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Never launch a server and leave it running: stop anything you start (fake robot, simulation).
+The commands (`uv sync`, pytest, mypy, ruff; run from the repository root), the "where do I change X" table and the folder map are in [CONTRIBUTING.md](CONTRIBUTING.md#contribute-code-and-docs). The design reasons and import rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Never launch a server and leave it running: stop anything you start (fake robot, simulation). Run pytest with `-n 4`: the full run took about 2.5 minutes on Windows (4.5 without `-n`). Use `-n 10` at most, because the NT4 tests have one port per worker in 5800-5809.
 
 ## Rules
 

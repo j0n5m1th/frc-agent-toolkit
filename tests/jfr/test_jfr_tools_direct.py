@@ -122,7 +122,6 @@ async def test_heap_growth_compares_two_snapshots_and_says_when_either_is_empty(
         await jfr_live(7, "heap_growth", 1, 5)
 
 
-@pytest.mark.slow
 async def test_a_recording_is_written_and_named_as_asked(rec_dir, monkeypatch):
     async def jcmd_for(pid):
         return "jcmd"

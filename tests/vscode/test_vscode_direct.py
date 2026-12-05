@@ -4,6 +4,7 @@ import json
 
 import pytest
 from fastmcp.exceptions import ToolError
+from wait_helpers import wait_until
 
 from frc_mcp_vscode import runner
 from frc_mcp_vscode.prompts import check_build
@@ -56,7 +57,10 @@ async def test_a_tool_is_started_once_and_left_running(project):
         runner.TOOL_WATCH_S = 5.0
     assert first["ok"] is True and first["running"] is True and first["pid"]
     assert again["pid"] == first["pid"] and again["hint"] == "Glass is already running."
-    assert (project / "args.log").read_text(encoding="utf-8").splitlines() == ["Glass --console=plain"]
+    log = project / "args.log"
+    # the fake tool writes its log a moment after it starts; a busy machine can be slow
+    assert await wait_until(lambda: log.exists() and log.read_text(encoding="utf-8").strip(), timeout=10)
+    assert log.read_text(encoding="utf-8").splitlines() == ["Glass --console=plain"]
 
 
 async def test_deploy_needs_the_flag_and_then_carries_the_team(project, monkeypatch):

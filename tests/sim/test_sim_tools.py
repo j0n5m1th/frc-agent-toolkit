@@ -87,12 +87,19 @@ async def test_status_before_any_run_is_idle_and_output_says_to_start(client):
     assert (await call(client, "sim_stop"))["hint"].startswith("No sim has run")
 
 
-@pytest.mark.slow
 async def test_the_run_stops_itself_after_run_s(client):
     await call(client, "sim_start", {"wait_s": 30, "run_s": 1})
-    await asyncio.sleep(2)
-    status = await call(client, "sim_status")
-    assert status["state"] == "timed_out"
+    states = []
+
+    async def timed_out():  # poll instead of one fixed sleep: a busy machine can be slow to reap the process
+        states.append((await call(client, "sim_status"))["state"])
+        return states[-1] == "timed_out"
+
+    for _ in range(100):
+        if await timed_out():
+            break
+        await asyncio.sleep(0.1)
+    assert states[-1] == "timed_out", states
 
 
 async def test_a_busy_port_refuses_the_start(client, monkeypatch):

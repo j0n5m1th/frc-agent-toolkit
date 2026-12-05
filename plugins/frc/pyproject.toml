@@ -64,6 +64,7 @@ dev = [
     "mypy>=2.4.1",
     "pytest>=9.1.1",
     "pytest-asyncio>=1.4.0",
+    "pytest-xdist>=3.8",
     "ruff>=0.16.10",  # the lint step in CI runs this locked copy instead of uvx
     "types-paramiko>=5.1.0.20261030",
     "types-protobuf>=7.35.1.20260906",

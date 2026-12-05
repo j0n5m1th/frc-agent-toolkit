@@ -83,7 +83,6 @@ async def test_info_reports_each_missing_source_and_still_answers(client, device
     assert "cpu" in out["errors"] and "ssh" in out["errors"] and "systemcore_ssh_status" in out["hint"]
 
 
-@pytest.mark.slow
 async def test_info_when_nothing_answers_names_the_fix(client, monkeypatch):
     monkeypatch.setenv("SYSTEMCORE_HOST", "127.0.0.1")
     monkeypatch.setenv("SYSTEMCORE_TIMEOUT_S", "1")

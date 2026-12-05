@@ -211,7 +211,7 @@ async def test_survives_server_restart(client, nt_server, monkeypatch, tmp_path)
     assert during["connection_gaps_ms"][-1][1] is None
     # new server on the same port
     srv2 = ntcore.NetworkTableInstance.create()
-    srv2.startServer(persist_filename=str(tmp_path / "nt2.json"), listen_address="127.0.0.1", port3=PORT + 1, port4=PORT)
+    srv2.startServer(persist_filename=str(tmp_path / "nt2.json"), listen_address="127.0.0.1", port3=0, port4=PORT)  # NT4 only
     try:
         assert await wait_until(lambda: session.connected, timeout=15)
         pub2 = srv2.getTopic("/rb/x").genericPublish("double")
