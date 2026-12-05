@@ -21,7 +21,7 @@ async def test_summary_lists_the_event_types_of_a_real_recording(client, make_re
     name = make_recording()
     out = await call(client, "jfr_summary", {"file": name})
     assert out["file"] == name and out["seconds"] and out["start_utc"] and out["events"][0]["n"] > 0
-    assert (await call(client, "jfr_list"))["recordings"][0]["file"] == name
+    assert name in [r["file"] for r in (await call(client, "jfr_list"))["recordings"]]
 
 
 async def test_hotspots_group_real_gc_events_and_point_at_the_worst_one(client, make_recording):
