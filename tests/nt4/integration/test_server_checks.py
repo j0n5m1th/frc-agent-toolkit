@@ -81,6 +81,7 @@ async def test_live_mechanism_with_a_wrong_name_is_an_error(client, nt_server):
 
 async def test_live_correlation_finds_the_lag(client, nt_server):
     import math
+    import time
 
     options = ntcore.PubSubOptions(sendAll=True)
     a = nt_server.getTopic("/Motor/Current").genericPublish("double", options)
@@ -91,8 +92,9 @@ async def test_live_correlation_finds_the_lag(client, nt_server):
     await wait_for_client_sync(nt_server)
 
     async def drive():
-        for n in range(150):
-            t = n * 0.02
+        # Use real elapsed time, not n * 0.02: the server stamps values by arrival, and sleep(0.02) can take ~31 ms on Windows.
+        start = time.monotonic()
+        while (t := time.monotonic() - start) < 3.0:
             a.set(ntcore.Value.makeDouble(math.sin(t * 2.0)))
             b.set(ntcore.Value.makeDouble(math.sin((t - 0.3) * 2.0)))
             nt_server.flush()
