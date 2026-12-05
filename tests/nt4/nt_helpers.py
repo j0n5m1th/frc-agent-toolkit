@@ -11,8 +11,11 @@ from envelope_helpers import j
 from frc_mcp_nt4.errors import NT4Error
 from frc_mcp_nt4.session import session
 
-# One port block per pytest-xdist worker (gw0, gw1, ...), so parallel workers never share a listener.
-PORT = 5899 + 10 * int(os.environ.get("PYTEST_XDIST_WORKER", "gw0")[2:])
+# FRC teams may use TCP/UDP 5800-5810, so the tests stay inside it. Each pytest-xdist worker (gw0, gw1, ...) gets its
+# own pair: PORT for NT4 and PORT + 1 for NT3. That fits 5 workers (5800-5809); 5810 is left alone for a real robot.
+_WORKER = int(os.environ.get("PYTEST_XDIST_WORKER", "gw0")[2:])
+assert _WORKER < 5, "the NT4 tests have port pairs for 5 workers; run pytest with -n 5 or fewer"
+PORT = 5800 + 2 * _WORKER
 
 
 def publish(srv, name, type_str, value):

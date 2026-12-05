@@ -70,5 +70,5 @@ What you can ask of a recorded log you can ask of the live robot, and the other 
 
 ## Tests
 
-- **Prefer the real thing.** The NT4 tests start a real `ntcore` server in the test process on port 5899 and drive the live server through FastMCP's in-memory `Client`, so the JSON asserted is what the model would see. Unit-test pure logic (reducers) directly.
+- **Prefer the real thing.** The NT4 tests start a real `ntcore` server in the test process on a port inside the FRC team range (5800-5810; one pair per parallel worker) and drive the live server through FastMCP's in-memory `Client`, so the JSON asserted is what the model would see. Unit-test pure logic (reducers) directly.
 - **Tests pass on Windows, Linux and macOS.** CI runs all three. Symlink tests skip on Windows; the POSIX process-kill paths are tested in CI on Linux and macOS.
