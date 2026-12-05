@@ -15,6 +15,7 @@ from capture_helpers import (
 )
 from fastmcp.exceptions import ToolError
 from nt_helpers import (
+    PORT,
     drive,
     j,
     publish,
@@ -61,7 +62,6 @@ async def test_capture_summary_changes_samples(client, nt_server):
         await client.call_tool("nt4_capture_query", {"capture_id": cid})
 
 
-@pytest.mark.slow
 async def test_default_rate_limits_updates(client, nt_server):
     task = asyncio.create_task(drive(nt_server, "/r/x", range(400), 0.005))
     r = j(await client.call_tool("nt4_watch", {"topics": ["/r/x"], "duration_s": 1.0}))
@@ -107,7 +107,7 @@ async def test_a_struct_capture_log_opens_in_the_log_server_with_its_schemas(cli
     cw = nt_server.getTopic("/lg/cw").genericPublish("struct:ControlWord")
     cw.set(ntcore.Value.makeRaw((1 << 58).to_bytes(8, "little")))  # enabled
     await wait_for_client_sync(nt_server)
-    await client.call_tool("nt4_connection", {"host": "127.0.0.1", "port": 5899})
+    await client.call_tool("nt4_connection", {"host": "127.0.0.1", "port": PORT})
     assert await wait_until(lambda: any("ControlWord" in name for name, _ in schema_state.entries()))
     started = j(await client.call_tool("nt4_capture_start", {"topics": ["/lg/cw"], "log": True, "all_changes": True}))
     await wait_for_capture_samples(started["id"], "/lg/cw")

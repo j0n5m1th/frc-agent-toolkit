@@ -21,7 +21,8 @@ from harness import (
 )
 
 READ_TOOLS = {"nt4_capture_query", "nt4_capture_start", "nt4_capture_stop", "nt4_connection", "nt4_get_values",
-              "nt4_get_widgets", "nt4_inspect", "nt4_list_topics", "nt4_status", "nt4_wait_for", "nt4_watch"}
+              "nt4_get_widgets", "nt4_inspect", "nt4_list_topics", "nt4_status", "nt4_wait_for", "nt4_watch",
+              "nt4_scan", "nt4_swerve", "nt4_power", "nt4_mechanism", "nt4_correlate", "nt4_pose", "nt4_health"}
 WRITE_TOOLS = {"nt4_release_publisher", "nt4_set_value"}  # listed only with NT4_ALLOW_WRITES=1, an allowed prefix and no NT4_READ_ONLY
 TOOLS = READ_TOOLS | WRITE_TOOLS
 WRITE_SETTINGS = {"NT4_ALLOW_WRITES": "1", "NT4_WRITE_PREFIXES": "/Fake/Tunable"}
@@ -52,7 +53,7 @@ async def run(keep: bool = False) -> bool:
     env = {"NT4_HOST": "127.0.0.1", "NT4_PORT": str(port), "NT4_LOG_DIR": str(logs)}
     try:
         async with client("mcp-wpilib-nt4", {**env, **WRITE_SETTINGS}) as c:
-            report.check("with writes on and an allowed prefix, offers exactly the 13 documented tools", await tool_names(c) == TOOLS)
+            report.check(f"with writes on and an allowed prefix, offers exactly the {len(TOOLS)} documented tools", await tool_names(c) == TOOLS)
 
             connected = await call(c, "nt4_connection")
             report.check("connects to the robot", connected.get("connected") is True, connected)
@@ -104,7 +105,7 @@ async def run(keep: bool = False) -> bool:
             report.check("disconnects", "EXC" not in await call(c, "nt4_connection", {"action": "disconnect"}))
 
         async with client("mcp-wpilib-nt4", env) as c:
-            report.check("by default the 2 write tools are not listed", await tool_names(c) == READ_TOOLS)
+            report.check(f"by default the {len(WRITE_TOOLS)} write tools are not listed", await tool_names(c) == READ_TOOLS)
             hidden = await call(c, "nt4_set_value", {"topic": "/Fake/Tunable/Setpoint", "value": 9.0, "type_str": "double"})
             report.check("a write by name is an unknown tool while NT4_ALLOW_WRITES is off", is_unknown_tool(hidden, "nt4_set_value"), hidden)
 

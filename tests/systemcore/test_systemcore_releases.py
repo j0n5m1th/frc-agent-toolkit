@@ -90,7 +90,6 @@ def test_pick_asset_chooses_the_boot_source():
 
 # ---- the summary reads only the saved list ----
 
-@pytest.mark.slow
 def test_summary_warning_needs_a_saved_list_that_shows_a_newer_release(device):
     assert not any("newer OS" in w for w in asyncio.run(info.summary("127.0.0.1"))["warnings"])  # nothing saved: no claim
     state.save(releases.CACHE, {"fetched_at": 1, "releases": LIST})
@@ -165,7 +164,6 @@ async def test_latest_compares_the_device_with_github_and_saves_the_list(client,
     assert [r["tag"] for r in releases.cached()["releases"]] == ["limelightosr-2027.0.0-alpha18-422"]  # the mc tag is not kept
 
 
-@pytest.mark.slow
 async def test_latest_falls_back_to_the_saved_list_and_errors_when_there_is_none(client, device, monkeypatch):
     monkeypatch.setattr(releases, "LIST_URL", "http://127.0.0.1:9/list")  # a closed port
     with pytest.raises(ToolError, match="Cannot reach GitHub"):
