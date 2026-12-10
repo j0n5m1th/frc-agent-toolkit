@@ -6,7 +6,8 @@ nobody tagged it. A project-file edit is a `@mcp.tool` that writes a file in its
 `mkdir`, `copyfile`, `copy2`, or `open` with a write mode). An outside path is a tool that reaches a use of the name `OUTSIDE`
 (the `WPILOG_ALLOW_OUTSIDE` capability). The walk stays inside one server package: downloads, CTRE installs and capture logs
 live in other helpers and are not project-file edits. A temp file written by a function that does not take `project` (the
-Wi-Fi profile, a partial download) is not one either, unless the tool itself writes it.
+Wi-Fi profile, a partial download) is not one either, unless the tool itself writes it. A subprocess is not one either:
+the Gradle tools are the allowlist exception, and this scan does not treat `subprocess.run` as a file edit.
 """
 
 import ast
@@ -93,15 +94,18 @@ def _bindings(module: str, tree: ast.AST, functions: dict[str, dict[str, Fn]]) -
         if not isinstance(node, ast.ImportFrom) or node.level == 0:
             continue
         base = _package_base(module, node.level)
-        if node.module is None:
+        if node.module is None:  # `from . import name`: a submodule, or a function defined in the package's __init__
             for alias in node.names:
                 if alias.name == "*":
                     continue
                 local = alias.asname or alias.name
                 # `from . import save` may name a function in this package's __init__, not a submodule.
                 home = _defines(functions, base, alias.name)
-                mod = f"{base}.{alias.name}" if base else alias.name
-                bound[local] = ("func", home, alias.name) if home else ("module", mod)
+                if home:
+                    bound[local] = ("func", home, alias.name)
+                else:
+                    mod = f"{base}.{alias.name}" if base else alias.name
+                    bound[local] = ("module", mod)
             continue
         full = f"{base}.{node.module}" if base else node.module
         for alias in node.names:
@@ -111,6 +115,23 @@ def _bindings(module: str, tree: ast.AST, functions: dict[str, dict[str, Fn]]) -
             home = _defines(functions, full, alias.name)
             bound[local] = ("func", home, alias.name) if home else ("module", f"{full}.{alias.name}")
     return bound
+
+
+def _follow_reexports(bindings: dict[str, dict[str, Binding]], functions: dict[str, dict[str, Fn]]) -> None:
+    """A `from . import name` that did not find a submodule may be a function the package `__init__` imported and re-exported."""
+    for bound in bindings.values():
+        for local, value in list(bound.items()):
+            if value[0] != "module":
+                continue
+            mod = value[1]
+            if mod in functions or f"{mod}.__init__" in functions:
+                continue
+            parent, _, name = mod.rpartition(".")
+            if not parent:
+                continue
+            exported = bindings.get(f"{parent}.__init__", {}).get(name)
+            if exported and exported[0] == "func":
+                bound[local] = exported
 
 
 def _is_tool(fn: Fn) -> bool:
@@ -137,10 +158,13 @@ def _open_writes(node: ast.AST) -> bool:
     if not isinstance(node, ast.Call):
         return False
     func = node.func
-    is_open = (isinstance(func, ast.Name) and func.id == "open") or (isinstance(func, ast.Attribute) and func.attr == "open")
-    if not is_open:
+    called_by_name = isinstance(func, ast.Name) and func.id == "open"
+    called_on_a_path = isinstance(func, ast.Attribute) and func.attr == "open"
+    if not (called_by_name or called_on_a_path):
         return False
-    mode = node.args[1] if len(node.args) >= 2 else None
+    # open(path, mode) takes the mode second; Path.open(mode) takes it first.
+    index = 1 if called_by_name else 0
+    mode = node.args[index] if len(node.args) > index else None
     for keyword in node.keywords:
         if keyword.arg == "mode":
             mode = keyword.value
@@ -197,6 +221,7 @@ def _scan(server: str, parsed: dict[str, ast.AST]) -> HookFacts:
     for module, tree in parsed.items():
         functions[module] = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)}
     bindings = {module: _bindings(module, tree, functions) for module, tree in parsed.items()}
+    _follow_reexports(bindings, functions)
     params: dict[Func, set[str]] = {}
     direct: set[Func] = set()
     outside_fns: set[Func] = set()

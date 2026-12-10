@@ -226,13 +226,72 @@ async def wpilib_add_button(project: Path) -> None:
 """,
 }
 
+_DEFINED_IN_INIT = {
+    "__init__": """
+from pathlib import Path
 
-@pytest.mark.parametrize("modules", [{"tools.extra": _BODY}, {"tools.extra": _DELEGATED}, _THROUGH_PROJECT, _PACKAGE_FUNCTION],
-                         ids=["writes-in-the-tool", "delegates-the-write", "calls-a-project-writer", "imports-a-package-function"])
+def add_button(project: Path) -> None:
+    (project / "Button.java").write_text("class Button {}")
+""",
+    "edit_tools": """
+from . import add_button
+
+@mcp.tool()
+async def wpilib_add_button(name: str) -> None:
+    add_button(name)
+""",
+}
+
+_REEXPORTED = {
+    "__init__": """
+from .project import add_button
+""",
+    "project": """
+from pathlib import Path
+
+def add_button(project: Path) -> None:
+    (project / "Button.java").write_text("class Button {}")
+""",
+    "edit_tools": """
+from . import add_button
+
+@mcp.tool()
+async def wpilib_add_button(name: str) -> None:
+    add_button(name)
+""",
+}
+
+
+@pytest.mark.parametrize("modules", [{"tools.extra": _BODY}, {"tools.extra": _DELEGATED}, _THROUGH_PROJECT, _PACKAGE_FUNCTION, _DEFINED_IN_INIT, _REEXPORTED],
+                         ids=["writes-in-the-tool", "delegates-the-write", "calls-a-project-writer", "imports-a-package-function", "imported-from-package-init", "reexported-by-package-init"])
 def test_an_untagged_file_editing_tool_fails_the_check(modules):
     editors = scan_sources(modules, "vscode").project_editors
     with pytest.raises(AssertionError, match="wpilib_add_button"):
         _require_decisions(editors, set())
+
+
+@pytest.mark.parametrize("call", [
+    'Path("Button.java").write_text("class Button {}")',
+    'Path("Button.java").write_bytes(b"class Button {}")',
+    'write_atomic(Path("Button.java"), "class Button {}")',
+    'Path("Button.java").unlink()',
+    'Path("Button.java").mkdir()',
+    'copyfile("a", "Button.java")',
+    'copy2("a", "Button.java")',
+    'open("Button.java", "w")',
+    'open("Button.java", "ab")',
+    'Path("Button.java").open("xb")',
+    'open("Button.java", mode="r+")',
+])
+def test_each_documented_write_call_is_a_project_edit(call):
+    source = f'@mcp.tool()\ndef wpilib_add_button() -> None:\n    {call}\n'
+    assert "wpilib_add_button" in scan_sources({"tools.extra": source}, "vscode").project_editors
+
+
+@pytest.mark.parametrize("call", ['open("Button.java", "rb")', 'Path("Button.java").open("rb")', 'Path("Button.java").read_text()', 'subprocess.run(["gradlew", "build"])'])
+def test_a_read_or_a_subprocess_is_not_a_project_edit(call):
+    source = f'@mcp.tool()\ndef wpilib_read_team() -> None:\n    {call}\n'
+    assert scan_sources({"tools.extra": source}, "vscode").project_editors == {}
 
 
 def test_reading_a_project_file_is_not_treated_as_an_edit():
