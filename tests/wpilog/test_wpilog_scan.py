@@ -3,6 +3,7 @@
 import json
 
 import pytest
+from fastmcp.exceptions import ToolError
 from log_builder import BASE, S
 
 from frc_mcp_wpilib.reduce.stats import Shaper, reduce_rows
@@ -340,7 +341,7 @@ async def test_the_caller_can_name_the_battery_and_a_wrong_name_is_an_error_not_
     await file_tools.wpilog_open(_log_with(log_dir, "named.wpilog", [("/Robot/Rail", 8.0), ("/SystemStats/BatteryVoltage", 12.0)]))
     out = text(await data_tools.wpilog_scan(battery="/Robot/Rail"))["battery"]
     assert out["topic"] == "/Robot/Rail" and out["chosen_by"] == "explicit" and out["min_v"] == 8.0
-    with pytest.raises(Exception, match="not among the topics"):
+    with pytest.raises(ToolError, match="not among the topics"):
         await data_tools.wpilog_scan(battery="/No/Such")
 
 
@@ -360,7 +361,7 @@ async def test_a_named_battery_must_be_a_number(log_dir):
     w.append(flag, True, BASE)
     w.save(log_dir / "flag.wpilog")
     await file_tools.wpilog_open("flag.wpilog")
-    with pytest.raises(Exception, match="must be a number"):
+    with pytest.raises(ToolError, match="must be a number"):
         await data_tools.wpilog_scan(battery="/Robot/Flag")
 
 
@@ -378,7 +379,7 @@ async def test_the_caller_can_name_a_link_topic(log_dir):
     out = text(await data_tools.wpilog_scan(trip="/Robot/Lag"))["link"]
     assert out["trip_ms"] == 180.0 and out["chosen_by"]["trip_ms"] == "explicit" and out["from"]["trip_ms"] == "/Robot/Lag"
     assert out["others"]["trip_ms"] == ["/DSLog/TripTimeMS"]
-    with pytest.raises(Exception, match="not among the topics"):
+    with pytest.raises(ToolError, match="not among the topics"):
         await data_tools.wpilog_scan(packet_loss="/No/Such")
 
 
