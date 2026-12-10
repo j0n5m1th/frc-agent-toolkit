@@ -207,9 +207,28 @@ async def wpilib_add_button(name: str) -> None:
 """,
 }
 
+# A direct call of a function imported from the package must still count, or an untagged editor slips the scan.
+_PACKAGE_FUNCTION = {
+    "tools.__init__": """
+from pathlib import Path
 
-@pytest.mark.parametrize("modules", [{"tools.extra": _BODY}, {"tools.extra": _DELEGATED}, _THROUGH_PROJECT],
-                         ids=["writes-in-the-tool", "delegates-the-write", "calls-a-project-writer"])
+def save(path: Path) -> None:
+    path.write_text("class Button {}")
+""",
+    "tools.edit_tools": """
+from pathlib import Path
+
+from . import save
+
+@mcp.tool()
+async def wpilib_add_button(project: Path) -> None:
+    save(project / "Button.java")
+""",
+}
+
+
+@pytest.mark.parametrize("modules", [{"tools.extra": _BODY}, {"tools.extra": _DELEGATED}, _THROUGH_PROJECT, _PACKAGE_FUNCTION],
+                         ids=["writes-in-the-tool", "delegates-the-write", "calls-a-project-writer", "imports-a-package-function"])
 def test_an_untagged_file_editing_tool_fails_the_check(modules):
     editors = scan_sources(modules, "vscode").project_editors
     with pytest.raises(AssertionError, match="wpilib_add_button"):

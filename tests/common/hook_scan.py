@@ -97,8 +97,11 @@ def _bindings(module: str, tree: ast.AST, functions: dict[str, dict[str, Fn]]) -
             for alias in node.names:
                 if alias.name == "*":
                     continue
+                local = alias.asname or alias.name
+                # `from . import save` may name a function in this package's __init__, not a submodule.
+                home = _defines(functions, base, alias.name)
                 mod = f"{base}.{alias.name}" if base else alias.name
-                bound[alias.asname or alias.name] = ("module", mod)
+                bound[local] = ("func", home, alias.name) if home else ("module", mod)
             continue
         full = f"{base}.{node.module}" if base else node.module
         for alias in node.names:
