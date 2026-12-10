@@ -364,6 +364,24 @@ async def test_a_named_battery_must_be_a_number(log_dir):
         await data_tools.wpilog_scan(battery="/Robot/Flag")
 
 
+async def test_a_link_name_that_only_contains_the_words_is_listed_not_used(log_dir):
+    name = _log_with(log_dir, "guess.wpilog", [("/Robot/PacketLossEstimate", 40.0), ("/Net/RoundTripTime", 250.0), ("/Robot/CpuUtilEstimate", 95.0)])
+    await file_tools.wpilog_open(name)
+    out = text(await data_tools.wpilog_scan())
+    assert out["link"]["checked"] is False and "peaked" not in " ".join(out["flags"])
+    assert out["link"]["candidates"]["trip_ms"] == ["/Net/RoundTripTime"] and "pass packet_loss=" in out["link"]["hint"]
+
+
+async def test_the_caller_can_name_a_link_topic(log_dir):
+    name = _log_with(log_dir, "namedlink.wpilog", [("/Robot/Lag", 180.0), ("/DSLog/TripTimeMS", 4.0)])
+    await file_tools.wpilog_open(name)
+    out = text(await data_tools.wpilog_scan(trip="/Robot/Lag"))["link"]
+    assert out["trip_ms"] == 180.0 and out["chosen_by"]["trip_ms"] == "explicit" and out["from"]["trip_ms"] == "/Robot/Lag"
+    assert out["others"]["trip_ms"] == ["/DSLog/TripTimeMS"]
+    with pytest.raises(Exception, match="not among the topics"):
+        await data_tools.wpilog_scan(packet_loss="/No/Such")
+
+
 async def test_an_integer_topic_counts_as_a_number(log_dir):
     w = LogWriter()
     pct = w.start("/SystemStats/CPUUtilization", "int64", "", BASE)

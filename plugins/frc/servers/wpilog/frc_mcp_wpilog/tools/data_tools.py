@@ -231,7 +231,13 @@ async def wpilog_power(
 
 @mcp.tool(annotations={**READ_ONLY_LOCAL, "title": "Scan a log for trouble"}, output_schema=None)
 @tool_errors
-async def wpilog_scan(log: LogId = None, battery: Annotated[str | None, Field(description="Battery voltage topic, if its name is not a usual one")] = None) -> ToolResult:
+async def wpilog_scan(
+    log: LogId = None,
+    battery: Annotated[str | None, Field(description="Battery voltage topic, if its name is not a usual one")] = None,
+    packet_loss: Annotated[str | None, Field(description="Packet loss topic, if its name is not a usual one")] = None,
+    trip: Annotated[str | None, Field(description="Trip time topic, if its name is not a usual one")] = None,
+    cpu: Annotated[str | None, Field(description="CPU utilization topic, if its name is not a usual one")] = None,
+) -> ToolResult:
     """Usual trouble in one call: errors, loop time and overruns, battery sag, brownouts, link numbers, CAN use and errors, stopped signals. `flags` rank high to low; says which topics it used; times are s after first auto."""
     opened = logs.get(log)
-    return reply(await asyncio.to_thread(scan, opened, battery))
+    return reply(await asyncio.to_thread(scan, opened, battery, packet_loss=packet_loss, trip=trip, cpu=cpu))
