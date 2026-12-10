@@ -35,6 +35,8 @@ jobs:
         run: uv sync --project plugins/frc --group dev --frozen --python 3.13
       - name: Lint
         run: uv run --project plugins/frc --group dev --python 3.13 ruff check plugins/frc tests evaluations functional_tests
+      - name: Sleep is not a clock
+        run: uv run --project plugins/frc --group dev --python 3.13 python tests/common/test_sleep_clock.py
       - name: Type check
         run: uv run --project plugins/frc --group dev --python 3.13 mypy
 

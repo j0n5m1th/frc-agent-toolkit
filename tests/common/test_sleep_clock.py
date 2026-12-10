@@ -109,7 +109,28 @@ async def test_expected_timestamp():
     assert out["lag_s"] == n * 0.02
 """
 
-ALLOWED = (FIXED_CORRELATION, POSE_STEP, MECHANISM_SHAPE, PULSE, LOG_TIMESTAMP, POLL)
+# An annotated binding is still the sleep duration: `t = n * dt` with `dt: float = 0.02`.
+ANNOTATED_LAG = """
+async def test_annotated_step():
+    dt: float = 0.02
+
+    async def drive():
+        for n in range(150):
+            t = n * dt
+            b.set(math.sin((t - 0.3) * 2.0))
+            await asyncio.sleep(dt)
+    assert abs(out["best_lag"]["lag_s"] - 0.3) <= 0.2
+"""
+
+# A typed duration can still be a real pulse. Nothing multiplies an index by it.
+ANNOTATED_PULSE = """
+async def test_annotated_pulse():
+    gap: float = 0.15
+    await asyncio.sleep(gap)
+    assert 120 <= col["t_ms"][2] - col["t_ms"][1] <= 180
+"""
+
+ALLOWED = (FIXED_CORRELATION, POSE_STEP, MECHANISM_SHAPE, PULSE, LOG_TIMESTAMP, POLL, ANNOTATED_PULSE)
 
 
 def _number(node: ast.AST) -> float | None:
@@ -129,12 +150,25 @@ def _names(target: ast.AST) -> set[str]:
     return set()
 
 
+def _bound_number(node: ast.AST) -> tuple[str, float] | None:
+    """``step = 0.02`` or ``step: float = 0.02``: the name and the number, when the value is a plain number."""
+    target: ast.expr | None = None
+    value: ast.expr | None = None
+    if isinstance(node, ast.Assign) and len(node.targets) == 1:
+        target, value = node.targets[0], node.value
+    elif isinstance(node, ast.AnnAssign):
+        target, value = node.target, node.value
+    if isinstance(target, ast.Name) and value is not None and (number := _number(value)) is not None:
+        return target.id, number
+    return None
+
+
 def _aliases(nodes: list[ast.AST]) -> dict[str, float]:
-    """Names assigned to one number in this test (``step = 0.02``), so a sleep and a multiply can share it."""
+    """Names assigned to one number in this test, so a sleep and a multiply can share it."""
     found: dict[str, set[float]] = {}
     for node in nodes:
-        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name) and (value := _number(node.value)) is not None:
-            found.setdefault(node.targets[0].id, set()).add(value)
+        if (bound := _bound_number(node)) is not None:
+            found.setdefault(bound[0], set()).add(bound[1])
     return {name: next(iter(values)) for name, values in found.items() if len(values) == 1}
 
 
@@ -284,11 +318,26 @@ def problems_in(tree: ast.AST, path: str) -> list[str]:
     return found
 
 
-def test_no_test_computes_an_expected_time_as_an_index_times_a_sleep():
+def scan_tests() -> list[str]:
+    """Every expected timestamp or lag in `tests/` that is an index times a sleep."""
     problems: list[str] = []
     for path in sorted((ROOT / "tests").rglob("*.py")):
         text = path.read_text(encoding="utf-8")
         problems.extend(problems_in(ast.parse(text), path.relative_to(ROOT).as_posix()))
+    return problems
+
+
+def main() -> int:
+    """The lint job runs this file. Exit 1 when a test builds an expected time from an index times a sleep."""
+    problems = scan_tests()
+    if problems:
+        print("\n".join(problems))
+        return 1
+    return 0
+
+
+def test_no_test_computes_an_expected_time_as_an_index_times_a_sleep():
+    problems = scan_tests()
     assert problems == [], FIX + "\n" + "\n".join(problems)
 
 
@@ -299,8 +348,14 @@ def test_the_pre_fix_correlation_test_is_the_pattern_this_catches():
     ]
     direct = problems_in(ast.parse(DIRECT_LAG), "snippet.py")
     assert len(direct) == 1 and direct[0].endswith(FIX) and "test_expected_timestamp" in direct[0]
+    annotated = problems_in(ast.parse(ANNOTATED_LAG), "snippet.py")
+    assert len(annotated) == 1 and annotated[0].endswith(FIX) and "test_annotated_step" in annotated[0]
 
 
 @pytest.mark.parametrize("source", ALLOWED)
 def test_a_pulse_a_pose_step_and_a_written_log_time_are_not_that_pattern(source):
     assert problems_in(ast.parse(source), "snippet.py") == []
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

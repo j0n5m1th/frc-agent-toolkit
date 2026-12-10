@@ -42,13 +42,14 @@ uv sync --project plugins/frc --group dev
 uv run --project plugins/frc --group dev python -m pytest -q -n 4   # about 2.5 minutes on Windows (4.5 serial)
 uv run --project plugins/frc --group dev mypy
 uv run --project plugins/frc --group dev ruff check plugins/frc tests evaluations functional_tests
+uv run --project plugins/frc --group dev python tests/common/test_sleep_clock.py  # an expected time must not be an index times a sleep
 ```
 
-Run from the repository root (one package: `... python -m pytest tests/systemcore -q`). Run all three before a pull request. `frc-mcp doctor` checks your setup without touching a robot; `frc-mcp demo robot` and `frc-mcp demo log` make practice data. `functional_tests/cli.py` runs the installed servers end to end (about a minute; optional).
+Run from the repository root (one package: `... python -m pytest tests/systemcore -q`). Run these before a pull request. `frc-mcp doctor` checks your setup without touching a robot; `frc-mcp demo robot` and `frc-mcp demo log` make practice data. `functional_tests/cli.py` runs the installed servers end to end (about a minute; optional).
 
 To try the plugin from your clone, run `claude --plugin-dir plugins/frc`, then `/mcp` to switch off servers you do not need, and check it with `claude plugin validate plugins/frc`. Never leave a server running: stop the fake robot or simulation you start.
 
-**CI** runs the tests, mypy and ruff on Linux, Windows and macOS for every pull request to `master` and for every push to it. A fourth job, plugin validate (`claude plugin validate`), is advisory: it cannot block a merge until the owner confirms it works. Dependabot opens a weekly pull request for Python packages and for GitHub Actions; every action is pinned by commit SHA. A tag that starts with `v` runs the tests again and drafts a GitHub release from the CHANGELOG ([docs/RELEASING.md](docs/RELEASING.md)).
+**CI** runs the tests, mypy and ruff on Linux, Windows and macOS for every pull request to `master` and for every push to it. The lint job also runs the sleep-clock check (`python tests/common/test_sleep_clock.py`), so that failure shows up with ruff instead of after the full test run. A fourth job, plugin validate (`claude plugin validate`), is advisory: it cannot block a merge until the owner confirms it works. Dependabot opens a weekly pull request for Python packages and for GitHub Actions; every action is pinned by commit SHA. A tag that starts with `v` runs the tests again and drafts a GitHub release from the CHANGELOG ([docs/RELEASING.md](docs/RELEASING.md)).
 
 ### Where do I change X?
 
