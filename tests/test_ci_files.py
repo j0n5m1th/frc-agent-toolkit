@@ -41,6 +41,17 @@ def test_workflow_rules(path):
             assert "--python 3.13" in line, line  # the interpreter the plugin runs on, not whatever uv finds first
 
 
+def test_the_functional_harness_runs_on_linux_and_macos():
+    """Windows cannot start the CTRE stand-in batch files (the runner uses CreateProcess, not a shell)."""
+    steps = [step for step in load(GH / "workflows" / "test.yml")["jobs"]["test"]["steps"] if "functional_tests/cli.py" in step.get("run", "")]
+    assert len(steps) == 1
+    step = steps[0]
+    assert "--target fake" in step["run"] and "--python 3.13" in step["run"]
+    assert step.get("if") == "runner.os != 'Windows'"
+    release = (GH / "workflows" / "release.yml").read_text(encoding="utf-8")
+    assert "functional_tests/cli.py" in release and "--target fake" in release
+
+
 def test_matrix_has_three_oses_and_runs_on_pull_requests():
     data = load(GH / "workflows" / "test.yml")
     assert set(data["jobs"]["test"]["strategy"]["matrix"]["os"]) == {"ubuntu-latest", "windows-latest", "macos-latest"}
