@@ -73,8 +73,9 @@ async def test_default_rate_limits_updates(client, nt_server):
 
 async def test_watch_can_request_all_changes_for_brief_events(client, nt_server):
     pub = nt_server.getTopic("/watch/pulse").genericPublish("boolean", ntcore.PubSubOptions(sendAll=True))
+    # The waits below add up to 8.5 s. The watch has to still be running when the last one finishes.
     watch = asyncio.create_task(client.call_tool("nt4_watch", {
-        "topics": ["/watch/pulse"], "duration_s": 8, "rate_hz": 1,
+        "topics": ["/watch/pulse"], "duration_s": 12, "rate_hz": 1,
         "all_changes": True, "reduce": "changes",
     }))
 
