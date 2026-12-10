@@ -5,8 +5,10 @@ from the device must not be able to point this server at the open internet.
 
 import asyncio
 import json
+import threading
 import urllib.error
 import urllib.request
+import weakref
 from pathlib import Path
 from typing import Any
 
@@ -80,27 +82,28 @@ async def os_info(host: str, timeout: float | None = None) -> dict[str, Any]:
     return await request_json(host, "update", "/api/oshash", timeout=timeout)
 
 
-_lock_loop: asyncio.AbstractEventLoop | None = None
-_service_locks: dict[tuple[str, str], asyncio.Lock] = {}
+_service_locks: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, dict[tuple[str, str], asyncio.Lock]] = weakref.WeakKeyDictionary()
+_service_locks_guard = threading.Lock()
 
 
 def _service_lock(host: str, service: str) -> asyncio.Lock:
     """The lock for one host and one service on the running event loop.
 
     hwmon answers on a single thread. Two requests to the same controller at once stall that thread, so those calls take this lock.
-    A new event loop gets new locks: a lock belongs to the loop that created it.
+    Each event loop keeps its own locks, so one loop cannot drop another's. The map itself is guarded: two threads may enter here together.
     """
-    global _lock_loop
     loop = asyncio.get_running_loop()
-    if _lock_loop is not loop:
-        _lock_loop = loop
-        _service_locks.clear()
     key = (host, service)
-    lock = _service_locks.get(key)
-    if lock is None:
-        lock = asyncio.Lock()
-        _service_locks[key] = lock
-    return lock
+    with _service_locks_guard:
+        locks = _service_locks.get(loop)
+        if locks is None:
+            locks = {}
+            _service_locks[loop] = locks
+        lock = locks.get(key)
+        if lock is None:
+            lock = asyncio.Lock()
+            locks[key] = lock
+        return lock
 
 
 async def request_json(host: str, service: str, path: str, *, method: str = "GET", body: Any = None, timeout: float | None = None) -> Any:
