@@ -32,7 +32,8 @@ MANY_STOPPED = 5  # this many signals stopping early is read as one cause, not s
 MANY_ENABLES = 6  # more enabled periods than this in one log is worth a look
 MAX_EXAMPLES = 3
 LINK_LIMITS = {"packet_loss_pct": 5.0, "trip_ms": 100.0, "cpu_pct": 90.0}  # a peak over this is a med flag
-assert set(LINK_LIMITS) == {signal.label for signal in LINK_SIGNALS}  # a new signal with no limit would crash the scan on the first peak
+if set(LINK_LIMITS) != {signal.label for signal in LINK_SIGNALS}:  # not assert: python -O would drop it, and a missing limit crashes the scan
+    raise RuntimeError("every link signal needs a peak limit")
 FRACTION_LABELS = ("cpu_pct",)  # a SystemStats topic may be a 0-1 fraction (assumed, not seen on a real match log); the Driver Station log is percent
 _NUMBER = re.compile(r"\d+(\.\d+)?")
 _ERROR_WORD = re.compile(r"\b(?:error|fault|exception)s?\b")  # whole words: "default" is not a fault
