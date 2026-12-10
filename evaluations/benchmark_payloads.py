@@ -17,11 +17,12 @@ from pathlib import Path
 
 import ntcore
 from benchmark_naive import naive_dump, naive_recording, tokens
-from eval_common import atomic_write_text, fake_robot_process
+from eval_common import fake_robot_process
 from fastmcp import Client
 
 from frc_mcp_nt4.session import session
 from frc_mcp_nt4.spec import SPEC
+from frc_mcp_wpilib.files import write_atomic
 
 mcp, _ = SPEC.load()
 
@@ -139,7 +140,7 @@ async def run(args: argparse.Namespace) -> int:
     over = await overhead()
     sys.stdout.write(render_overhead(over) + "\n" + render_table(results) + "\n")
     if args.json:
-        atomic_write_text(Path(args.json), json.dumps({"overhead": over, "results": results}, indent=2))
+        write_atomic(Path(args.json), json.dumps({"overhead": over, "results": results}, indent=2))
     return 0
 
 
