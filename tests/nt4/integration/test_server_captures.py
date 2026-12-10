@@ -73,19 +73,37 @@ async def test_default_rate_limits_updates(client, nt_server):
 
 async def test_watch_can_request_all_changes_for_brief_events(client, nt_server):
     pub = nt_server.getTopic("/watch/pulse").genericPublish("boolean", ntcore.PubSubOptions(sendAll=True))
-    pub.set(ntcore.Value.makeBoolean(False))
-    nt_server.flush()
     watch = asyncio.create_task(client.call_tool("nt4_watch", {
-        "topics": ["/watch/pulse"], "duration_s": 1.4, "rate_hz": 1,
+        "topics": ["/watch/pulse"], "duration_s": 8, "rate_hz": 1,
         "all_changes": True, "reduce": "changes",
     }))
-    # the watch subscribes asynchronously: wait until its capture has the initial value before pulsing
-    assert await wait_until(lambda: any(c.buffer.samples.get("/watch/pulse") for c in session.capture_registry._captures.values()))
-    pub.set(ntcore.Value.makeBoolean(True))
-    nt_server.flush()
-    await asyncio.sleep(0.12)  # deliberate: the True must be a brief pulse, not a steady level
+
+    def reliable() -> list[bool]:
+        for cap in session.capture_registry._captures.values():
+            rows = cap.buffer.samples.get("/watch/pulse") or []
+            got = [value for _, value, ok in rows if ok]
+            if got:
+                return got
+        return []
+
+    # A changes result leaves out updates from before the NT clock is synchronized. On a busy runner that can be the
+    # whole of a short watch, so the reply is {"n": 0} and has no "v". Publish only after the offset exists.
+    def synced() -> bool:
+        try:
+            return session.inst.getServerTimeOffset() is not None
+        except (AttributeError, NT4Error):
+            return False
+
+    assert await wait_until(synced, timeout=4)
     pub.set(ntcore.Value.makeBoolean(False))
     nt_server.flush()
+    assert await wait_until(lambda: reliable()[:1] == [False], timeout=1.5)
+    pub.set(ntcore.Value.makeBoolean(True))
+    nt_server.flush()
+    assert await wait_until(lambda: reliable() == [False, True], timeout=1.5)
+    pub.set(ntcore.Value.makeBoolean(False))
+    nt_server.flush()
+    assert await wait_until(lambda: reliable() == [False, True, False], timeout=1.5)
     result = j(await watch)
     assert result["sampling"]["mode"] == "all_changes"
     assert result["data"]["/watch/pulse"]["v"] == [False, True, False]
