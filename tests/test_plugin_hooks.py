@@ -1,5 +1,6 @@
-"""The plugin's two hooks (plugins/frc/hooks/hooks.json): a quiet `uv sync` at session start so the first server start is not slow, and a PreToolUse
-hook that makes Claude Code ask a person before any tool that changes the robot, a device or this computer."""
+"""The plugin's hooks (plugins/frc/hooks/hooks.json): a quiet `uv sync` at session start so the first server start is not slow, and two PreToolUse
+hooks. The confirm matcher is every tool tagged `gated` or `confirm`. The outside matcher is every tool tagged `outside`. A tool that writes a
+project file or opens a path outside its allowlist with none of those tags (and not the `allowlist` exception) fails the check."""
 
 import asyncio
 import json
@@ -10,8 +11,18 @@ from pathlib import Path
 
 import pytest
 from fastmcp import Client
+from hook_scan import scan_servers, scan_sources
 
 from frc_mcp_core import command
+from frc_mcp_core.hooks import (
+    ALLOWLIST_TAG,
+    CONFIRM_TAG,
+    OUTSIDE_TAG,
+    PLUGIN_TOOL_PREFIX,
+    confirm_matcher,
+    needs_confirm,
+    outside_matcher,
+)
 from frc_mcp_core.toolset import GATED_TAG, set_gate_visibility
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -70,12 +81,10 @@ def test_timeout_is_generous_but_not_endless():
 
 # ---- PreToolUse confirmation hook ----
 
-# Every tool that changes something and is not ordinary project work: the 11 tagged `gated`, plus seven with no switch of their own (logs_prune is dry-run unless the
-# switch is on; bundle makes the robot controller work for about 8 seconds, so it must not run during a match; connect and disconnect change this computer's Wi-Fi; wpilib_vendordep and wpilib_set_team edit project files; jfr_live pauses a running program).
-# Not listed on purpose: sim_start, wpilib_run and wpilib_tool run the project's own fixed Gradle commands, and their boundary is the project-folder allowlist.
-CONFIRM = {"nt4_set_value", "nt4_release_publisher", "wpilib_deploy", "wpilib_vendordep", "wpilib_set_team", "jfr_record", "jfr_live", "ctre_install", "caniv_configure", "caniv_flash", "systemcore_restart_robot_code",
-           "systemcore_reboot", "systemcore_provision", "systemcore_ssh_forget", "systemcore_logs_prune", "systemcore_bundle", "systemcore_connect", "systemcore_disconnect"}
-PREFIX = "mcp__plugin_frc-toolkit_"
+# sim_start, wpilib_run and wpilib_tool run the project's own fixed Gradle commands. Their boundary is the project-folder
+# allowlist (AGENTS.md), not the confirm hook. A new one is named here and tagged `allowlist`; the tag and this set must match.
+PROJECT_ALLOWLIST = {"sim_start", "wpilib_run", "wpilib_tool"}
+PREFIX = PLUGIN_TOOL_PREFIX
 
 
 def pre_tool_entry() -> dict:
@@ -104,6 +113,20 @@ def tools() -> dict[str, list[tuple[str, set[str]]]]:
     return asyncio.run(plugin_tools())
 
 
+def _rows(tools: dict[str, list[tuple[str, set[str]]]]) -> list[tuple[str, set[str]]]:
+    return [(name, tags) for found in tools.values() for name, tags in found]
+
+
+def _confirm(tools: dict[str, list[tuple[str, set[str]]]]) -> set[str]:
+    return {name for name, tags in _rows(tools) if needs_confirm(tags)}
+
+
+def _require_decisions(editors: dict[str, str], decided: set[str]) -> None:
+    missing = {name: why for name, why in sorted(editors.items()) if name not in decided}
+    assert not missing, "these tools write a project file and have no confirm, gated or allowlist tag: " + "; ".join(
+        f"{name} ({why})" for name, why in missing.items())
+
+
 def test_the_server_keys_are_the_real_ones(tools):
     assert set(tools) == {"nt4", "wpilog", "sim", "vscode", "systemcore", "jfr", "ctre-tools", "ctre-owlet", "ctre-passerine", "ctre-caniv", "ctre-diag"}
     assert set(tools) == set(json.loads((PLUGIN / ".mcp.json").read_text(encoding="utf-8"))["mcpServers"])
@@ -118,19 +141,102 @@ def test_the_matcher_is_an_anchored_regex_over_the_full_plugin_tool_names():
 
 def test_the_matcher_matches_every_confirm_tool_under_its_real_name_and_nothing_else(tools):
     matcher = re.compile(pre_tool_entry()["matcher"])
+    confirm = _confirm(tools)
     names = {key: [name for name, _tags in found] for key, found in tools.items()}
-    assert {name for found in names.values() for name in found} >= CONFIRM, "a name in CONFIRM is no tool any more"
+    assert {name for found in names.values() for name in found} >= confirm, "a confirm tag names no tool any more"
     for key, found in names.items():
         for name in found:
-            assert bool(matcher.search(f"{PREFIX}{key}__{name}")) == (name in CONFIRM), f"{key}/{name}"
+            assert bool(matcher.search(f"{PREFIX}{key}__{name}")) == (name in confirm), f"{key}/{name}"
     for text in ("nt4_set_value", f"{PREFIX}nt4__nt4_set_value_more", "mcp__other_nt4__nt4_set_value", f"x{PREFIX}nt4__nt4_set_value", "Bash"):
         assert not matcher.search(text), text
 
 
-def test_every_gated_tool_and_every_tool_that_is_not_read_only_work_is_covered(tools):
-    gated = {name for found in tools.values() for name, tags in found if GATED_TAG in tags}
-    assert len(gated) == 11 and gated <= CONFIRM
-    assert CONFIRM - gated == {"systemcore_logs_prune", "systemcore_bundle", "systemcore_connect", "systemcore_disconnect", "wpilib_vendordep", "wpilib_set_team", "jfr_live"}
+def test_the_confirm_matcher_is_built_from_the_gated_and_confirm_tags(tools):
+    confirm = _confirm(tools)
+    assert confirm and pre_tool_entry()["matcher"] == confirm_matcher(confirm)
+    gated = {name for name, tags in _rows(tools) if GATED_TAG in tags}
+    assert gated <= confirm
+    assert not any(CONFIRM_TAG in tags and GATED_TAG in tags for _, tags in _rows(tools))
+
+
+def test_the_allowlist_exception_is_exactly_the_three_gradle_tools(tools):
+    found = {name for name, tags in _rows(tools) if ALLOWLIST_TAG in tags}
+    assert found == PROJECT_ALLOWLIST
+    assert not (found & _confirm(tools))
+
+
+def test_a_project_file_edit_without_a_tag_decision_fails(tools):
+    editors = scan_servers().project_editors
+    decided = {name for name, tags in _rows(tools) if tags & {CONFIRM_TAG, GATED_TAG, ALLOWLIST_TAG}}
+    _require_decisions(editors, decided)
+    assert {"wpilib_set_team", "wpilib_vendordep"} <= set(editors)
+
+
+_BODY = """
+from pathlib import Path
+
+@mcp.tool()
+async def wpilib_add_button(name: str) -> None:
+    Path(name).write_text("class Button {}")
+"""
+
+_DELEGATED = """
+from pathlib import Path
+
+def save(path: Path) -> None:
+    path.write_text("class Button {}")
+
+@mcp.tool()
+async def wpilib_add_button(project: Path) -> None:
+    save(project / "Button.java")
+"""
+
+_THROUGH_PROJECT = {
+    "project": """
+from pathlib import Path
+
+def add_button(project: Path) -> None:
+    (project / "Button.java").write_text("class Button {}")
+""",
+    "tools.edit_tools": """
+from .. import project as files
+
+@mcp.tool()
+async def wpilib_add_button(name: str) -> None:
+    files.add_button(name)
+""",
+}
+
+
+@pytest.mark.parametrize("modules", [{"tools.extra": _BODY}, {"tools.extra": _DELEGATED}, _THROUGH_PROJECT],
+                         ids=["writes-in-the-tool", "delegates-the-write", "calls-a-project-writer"])
+def test_an_untagged_file_editing_tool_fails_the_check(modules):
+    editors = scan_sources(modules, "vscode").project_editors
+    with pytest.raises(AssertionError, match="wpilib_add_button"):
+        _require_decisions(editors, set())
+
+
+def test_reading_a_project_file_is_not_treated_as_an_edit():
+    source = """
+from pathlib import Path
+
+@mcp.tool()
+async def wpilib_read_team(project: Path) -> str:
+    return (project / "prefs.json").read_text()
+"""
+    assert scan_sources({"tools.extra": source}, "vscode").project_editors == {}
+
+
+def test_a_matcher_refuses_an_empty_tool_list():
+    with pytest.raises(ValueError):
+        confirm_matcher(())
+    with pytest.raises(ValueError):
+        outside_matcher({})
+
+
+def test_the_outside_matcher_names_each_server_when_two_qualify():
+    got = outside_matcher({"wpilog": {"wpilog_open", "wpilog_list"}, "sim": {"sim_open"}})
+    assert got == ("^(?:mcp__plugin_frc-toolkit_sim__(sim_open)|mcp__plugin_frc-toolkit_wpilog__(wpilog_list|wpilog_open))$")
 
 
 def test_read_only_tools_never_match(tools):
@@ -176,10 +282,15 @@ def outside_entry() -> dict:
     return entry
 
 
-def test_the_outside_logs_hook_covers_exactly_the_two_log_tools_that_take_a_path_or_folder(tools):
+def test_the_outside_matcher_is_built_from_the_outside_tag(tools):
+    facts = scan_servers()
+    tagged = {key: {name for name, tags in found if OUTSIDE_TAG in tags} for key, found in tools.items()}
+    tagged = {key: names for key, names in tagged.items() if names}
+    found = {key: set(names) for key, names in facts.outside_tools.items()}
+    assert tagged == found
+    assert {"wpilog_list", "wpilog_open"} <= set().union(*found.values())
+    assert outside_entry()["matcher"] == outside_matcher(tagged)
     matcher = re.compile(outside_entry()["matcher"])
-    wpilog = [name for name, _tags in tools["wpilog"]]
-    assert {name for name in wpilog if matcher.search(f"{PREFIX}wpilog__{name}")} == {"wpilog_open", "wpilog_list"}
     assert not matcher.search(f"{PREFIX}jfr__wpilog_open") and not matcher.search("wpilog_open")
     (hook,) = outside_entry()["hooks"]
     assert hook["args"][1:-4] == mcp_flags() and hook["args"][-4:-1] == ["frc-mcp", "hook", "ask-outside"]

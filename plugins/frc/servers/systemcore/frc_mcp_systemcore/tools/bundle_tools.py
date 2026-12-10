@@ -5,6 +5,7 @@ from typing import Annotated
 from fastmcp.tools import ToolResult
 from pydantic import Field
 
+from frc_mcp_core.hooks import CONFIRM_TAG
 from frc_mcp_core.reply import reply
 
 from .. import bundle, config
@@ -12,7 +13,7 @@ from ..app import FETCH, Host, mcp, tool_errors
 from ..target import resolve
 
 
-@mcp.tool(annotations={**FETCH, "title": "Fetch support bundle"}, output_schema=None)
+@mcp.tool(annotations={**FETCH, "title": "Fetch support bundle"}, output_schema=None, tags={CONFIRM_TAG})
 @tool_errors
 async def systemcore_bundle(
     symptoms: Annotated[str, Field(max_length=500, description="What went wrong, one sentence")] = "",
