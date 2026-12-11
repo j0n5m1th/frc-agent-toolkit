@@ -84,9 +84,11 @@ def _ask(reason: str) -> int:
 
 
 def _ask_outside(reason: str) -> int:
-    """Read the PreToolUse payload on stdin and ask the person only when the tool's `path` or `folder` leads outside the project folder (symlinks
-    followed, `..` removed). Inside it, or with no path, it prints nothing, so Claude Code decides as usual. A payload it cannot read, or no known
-    project folder, is asked about too: the check fails closed."""
+    """Read the PreToolUse payload on stdin and ask only when `outside_path` says the tool's `path` or `folder` leaves the project folder.
+
+    That is the same decision the log server uses before it opens a file, so the path named here is the path that is read. Inside the project,
+    or with no path, this prints nothing and Claude Code decides as usual. A payload it cannot read, or no known project folder, is asked about
+    too: the check fails closed."""
     try:
         payload = json.load(sys.stdin)
         tool_input = payload.get("tool_input") or {}
@@ -95,12 +97,14 @@ def _ask_outside(reason: str) -> int:
             return 0  # nothing to read elsewhere (a bare `wpilog_list`)
         if str(target).startswith(("\\\\", "//")):  # a network share: ask before anything touches the network (resolving it would)
             return _ask(f"{reason} ({target})")
+        # Imported here, not at module level: `frc-mcp --help` must not load the folder rules.
+        from .folders import outside_path
+
         project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or payload["cwd"]).resolve()
-        given = Path(str(target)).expanduser()
-        resolved = (given if given.is_absolute() else project / given).resolve()
-        if resolved.is_relative_to(project):
+        asked = outside_path(str(target), project)
+        if asked is None:
             return 0
-        return _ask(f"{reason} ({resolved})")
+        return _ask(f"{reason} ({asked})")
     except Exception:  # noqa: BLE001 - whatever went wrong, the person is asked: this check never lets a call through unread
         return _ask(reason)
 

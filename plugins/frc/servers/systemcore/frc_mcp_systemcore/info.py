@@ -124,7 +124,6 @@ async def _diag(host: str, errors: dict[str, str]) -> dict[str, Any]:
 
 
 async def _hwmon(host: str, errors: dict[str, str]) -> dict[str, Any]:
-    """hwmon is one thread: its calls go one after another."""
     out: dict[str, Any] = {}
     if (time_info := await _try("time", net.request_json(host, "hwmon", "/api/time"), errors)) is not None:
         skew = (time_info["epoch_ms"] / 1000 - time.time()) if isinstance(time_info.get("epoch_ms"), (int, float)) else None

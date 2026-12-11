@@ -5,8 +5,10 @@ from the device must not be able to point this server at the open internet.
 
 import asyncio
 import json
+import threading
 import urllib.error
 import urllib.request
+import weakref
 from pathlib import Path
 from typing import Any
 
@@ -80,9 +82,37 @@ async def os_info(host: str, timeout: float | None = None) -> dict[str, Any]:
     return await request_json(host, "update", "/api/oshash", timeout=timeout)
 
 
+_service_locks: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, dict[tuple[str, str], asyncio.Lock]] = weakref.WeakKeyDictionary()
+_service_locks_guard = threading.Lock()
+
+
+def _service_lock(host: str, service: str) -> asyncio.Lock:
+    """The lock for one host and one service on the running event loop.
+
+    hwmon answers on a single thread. Two requests to the same controller at once stall that thread, so those calls take this lock.
+    Each event loop keeps its own locks, so one loop cannot drop another's. The map itself is guarded: two threads may enter here together.
+    """
+    loop = asyncio.get_running_loop()
+    key = (host, service)
+    with _service_locks_guard:
+        locks = _service_locks.get(loop)
+        if locks is None:
+            locks = {}
+            _service_locks[loop] = locks
+        lock = locks.get(key)
+        if lock is None:
+            lock = asyncio.Lock()
+            locks[key] = lock
+        return lock
+
+
 async def request_json(host: str, service: str, path: str, *, method: str = "GET", body: Any = None, timeout: float | None = None) -> Any:
-    """One JSON request to a controller service. Callers keep each service to one request at a time (a busy hwmon stalls)."""
-    return await asyncio.to_thread(_request_sync, host, service, path, method, body, timeout or config.timeout_s())
+    """One JSON request to a controller service."""
+    timeout_s = timeout or config.timeout_s()
+    if service != "hwmon":
+        return await asyncio.to_thread(_request_sync, host, service, path, method, body, timeout_s)
+    async with _service_lock(host, service):
+        return await asyncio.to_thread(_request_sync, host, service, path, method, body, timeout_s)
 
 
 def copy_stream(source: Any, out: Any, limit: int | None = None) -> int:

@@ -7,6 +7,7 @@ import pytest
 from fastmcp import Client
 from jfr_helpers import WORK, java_home_tool
 
+from frc_mcp_jfr import recorder
 from frc_mcp_jfr.spec import SPEC
 
 mcp, apply_toolset = SPEC.load()
@@ -79,3 +80,11 @@ def full_toolset_after_each_test():
     """The CLI tests apply JFR_TOOLSET=core to the shared server; put every tool back so test order cannot hide jfr_live."""
     yield
     apply_toolset("full")
+
+
+@pytest.fixture(autouse=True)
+def no_recording_left_pending():
+    """A recording left in progress lives in one process-wide dict. Clear it so the next test on this worker, even in another folder, does not still see it."""
+    recorder._pending.clear()
+    yield
+    recorder._pending.clear()

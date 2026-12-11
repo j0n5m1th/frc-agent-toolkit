@@ -14,7 +14,9 @@ from pathlib import Path
 
 import fake_log
 import ntcore
-from eval_common import LOG_SERVER, ROOT, SERVER, atomic_write_text, fake_robot_process
+from eval_common import LOG_SERVER, ROOT, SERVER, fake_robot_process
+
+from frc_mcp_wpilib.files import write_atomic
 
 FAKE_WRITE_PREFIXES = "/Fake/Tunable/,/Fake/Notes/,/Fake/Auto Chooser/"
 READINESS_TIMEOUT_S = 10
@@ -74,7 +76,7 @@ def mcp_config(env: dict[str, str], server: str = SERVER) -> dict[str, object]:
 
 
 def write_mcp_config(path: Path, env: dict[str, str], server: str = SERVER) -> None:
-    atomic_write_text(path, json.dumps(mcp_config(env, server)))
+    write_atomic(path, json.dumps(mcp_config(env, server)))
 
 
 @contextlib.contextmanager

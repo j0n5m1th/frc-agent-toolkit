@@ -21,12 +21,15 @@ from .live import first_time, record_rows, topic_types
 async def nt4_scan(
     duration_s: Annotated[float, Field(gt=0, le=30, description="Seconds to record")] = 5.0,
     battery: Annotated[str | None, Field(description="Battery voltage topic, if its name is not a usual one")] = None,
+    packet_loss: Annotated[str | None, Field(description="Packet loss topic, if its name is not a usual one")] = None,
+    trip: Annotated[str | None, Field(description="Trip time topic, if its name is not a usual one")] = None,
+    cpu: Annotated[str | None, Field(description="CPU utilization topic, if its name is not a usual one")] = None,
 ) -> ToolResult:
     """Usual trouble, live: record the robot's loop time, battery, brownouts, link and CAN numbers for a few seconds and flag problems, as wpilog_scan does for a log. Says which topics it used."""
     async with session.operation():
         known = {name: ScanTopic(name, type_str, 0, session.topic_unit(name)) for name, type_str in topic_types().items()}
         try:
-            plan = core.plan(list(known.values()), [], known, battery, "nt4_list_topics finds names")
+            plan = core.plan(list(known.values()), [], known, battery, "nt4_list_topics finds names", packet_loss=packet_loss, trip=trip, cpu=cpu)
         except ScanError as e:
             raise NT4Error(str(e)) from e
         rows = await record_rows(plan.names, duration_s)

@@ -35,7 +35,6 @@ from eval_common import (
     ROOT,
     SCHEMA_VERSION,
     SERVER,
-    atomic_write_text,
 )
 from eval_output import (
     aggregate,
@@ -52,6 +51,8 @@ from runner_support import (
     server_environment,
     write_mcp_config,
 )
+
+from frc_mcp_wpilib.files import write_atomic
 
 DEFAULT_SIM_PORT, DEFAULT_FAKE_PORT = 5810, 5820
 DEFAULT_TIMEOUT_S = 420
@@ -306,11 +307,11 @@ def main() -> int:
         totals = aggregate(records)
         report = render_report(records, totals, args.client_label or "Claude Code headless")
     if args.report:
-        atomic_write_text(args.report, report)
+        write_atomic(args.report, report)
     else:
         print(report)
     if args.json_report:
-        atomic_write_text(args.json_report, build_json_report(args, eval_bytes, port, prefixes, totals, records))
+        write_atomic(args.json_report, build_json_report(args, eval_bytes, port, prefixes, totals, records))
     return 0 if totals["correct"] == totals["runs"] else 1
 
 

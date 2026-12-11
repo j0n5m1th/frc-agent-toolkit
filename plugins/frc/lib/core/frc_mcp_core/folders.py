@@ -2,8 +2,9 @@
 A server names an environment setting (`WPILOG_DIR`, `JFR_DIR`, ...) holding one or more folders (`;` on Windows, `:` elsewhere);
 the folder the server started in is used when unset. Nothing outside them is ever opened. A path is resolved (symlinks followed,
 `..` removed) and then checked to be inside a folder, so a link or `..` cannot lead out; a bare name is looked up under the folders.
-If any reading of a name leads outside, it is refused, even when another stays inside. Each server keeps its own setting names and
-messages; this module decides only *where* and *what is inside*.
+`named_path` is that resolution and `outside_path` is the same path when it leaves the folder: the hook that asks and the code that
+opens the file both call them, so they cannot drift into two answers. If any reading of a name leads outside, it is refused, even
+when another stays inside. Each server keeps its own setting names and messages; this module decides only *where* and *what is inside*.
 """
 
 import logging
@@ -45,6 +46,27 @@ def check_size(path: Path, limit_bytes: int, env_name: str, error: type[Exceptio
 def inside(path: Path, roots: Iterable[Path]) -> bool:
     """True if `path` (already resolved) is one of the `roots` or below one."""
     return any(path.is_relative_to(root) for root in roots)
+
+
+def named_path(name: str, root: Path) -> Path:
+    """The one path `name` refers to under `root`: absolute as given, relative under `root` (not the working directory).
+
+    Symlinks are followed and `..` is removed. The path need not exist. The hook that asks permission and the code that opens
+    the file both use this, so the path a person is asked about is the path that is opened.
+    """
+    given = Path(name).expanduser()
+    return (given if given.is_absolute() else root.resolve() / given).resolve()
+
+
+def outside_path(name: str, root: Path) -> Path | None:
+    """`named_path` when it lies outside `root`, else None.
+
+    None is an argument the ask-outside hook stays quiet about. A reader may open a file outside `root` for this `name` only
+    when the file is this path: a file found by searching a subfolder, or reached through some other link, was never asked about.
+    """
+    base = root.resolve()
+    path = named_path(name, base)
+    return None if inside(path, [base]) else path
 
 
 def file_row(path: Path, roots: Iterable[Path]) -> dict[str, Any]:
@@ -145,8 +167,10 @@ class AllowedFolders:
         allowed = roots or self.roots()
         given = Path(name).expanduser()
         found: dict[Path, None] = {}  # no repeats, in the order found
-        for candidate in [given] if given.is_absolute() else [root / given for root in allowed]:
-            resolved = candidate.resolve()
+        # An absolute name does not use the root (`named_path` keeps it); a relative one is tried under each folder.
+        roots_for_name = ([allowed[0]] if allowed else [Path()]) if given.is_absolute() else allowed
+        for root in roots_for_name:
+            resolved = named_path(name, root)
             if resolved.is_dir() if directory else resolved.is_file():
                 found[resolved] = None
         if not found and not given.is_absolute() and search is not None:

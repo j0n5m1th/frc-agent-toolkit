@@ -17,7 +17,7 @@ def clean_server_state():
     store.logs.reset()
     schema_state.forget()
     yield
-    store.logs._logs.clear()
+    store.logs.reset()  # release cached rows and views; an open log must not stay open for a test in another folder on this worker
     schema_state.forget()
 
 

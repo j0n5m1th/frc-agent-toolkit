@@ -30,6 +30,8 @@ def isolated(tmp_path, monkeypatch):
     diag._SIGNALS.clear()  # a model's signal list is remembered per process; each test starts without it
     monkeypatch.setenv("CTRE_REQUEST_DELAY_S", "0")  # tests never wait; the pacing itself has its own test
     yield tools
+    diag._BUSES.clear()
+    diag._SIGNALS.clear()  # a list one test filled must not still answer a test in another folder that runs next on this worker
     leftovers = [p for p in tools.rglob("*") if p.is_file() and p.name.endswith((".part", ".tmp"))]
     assert leftovers == [], f"a test left temporary files behind: {leftovers}"  # every install, index save and conversion must clean up after itself
 
