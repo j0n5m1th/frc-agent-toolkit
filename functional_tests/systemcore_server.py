@@ -208,7 +208,8 @@ async def run_fake(keep: bool) -> bool:
                          and len(device.files) == 5, refused)
 
             # -- the OS release comparison, from a saved release list (the GitHub fetch itself is covered by pytest) --
-            (folder / "state" / "releases.json").write_text(json.dumps({"fetched_at": 1, "releases": fake_module.RELEASES}), encoding="utf-8")
+            # A list older than an hour is fetched again, so an old stamp would follow whatever GitHub lists now.
+            (folder / "state" / "releases.json").write_text(json.dumps({"fetched_at": int(time.time()), "releases": fake_module.RELEASES}), encoding="utf-8")
             latest = await call(c, "systemcore_os_latest", {"refresh": False})
             report.check("os_latest compares the controller with the saved list", latest.get("behind") is True
                          and latest.get("newest", {}).get("tag") == "limelightosr-2027.0.0-alpha18-422" and latest.get("device") == "limelightosr-2027.0.0-alpha14", latest)

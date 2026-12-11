@@ -1,8 +1,7 @@
 """The functional tests (`functional_tests/`) name the tools each server must offer. Those lists must match the real servers.
 
-The functional tests need real subprocesses and take a minute, so they are not part of this run, and a list that has gone stale only
-shows up when someone runs them by hand. This test reads the same lists and compares them with the servers started in-process, so a new
-or renamed tool fails here, in the normal run and in CI, with the name of the file to edit.
+CI runs the harness on Linux and macOS, which starts each server and checks these lists. This test compares the same lists
+in the pytest run, so a new or renamed tool fails here with the name of the file to edit.
 """
 
 import asyncio
