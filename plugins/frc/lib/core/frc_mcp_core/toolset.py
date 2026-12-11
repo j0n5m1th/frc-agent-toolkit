@@ -11,6 +11,7 @@ from .settings import FALSE_WORDS, Capability, Getenv, env_str, environ
 
 FULL_ONLY_TAG = "full-only"
 GATED_TAG = "gated"  # on every tool that always refuses while its `*_ALLOW_*` switch is off: the tool is hidden until the switch is on
+# `confirm`, `outside` and `allowlist` (hooks.py) are not visibility tags. They decide which PreToolUse matcher names the tool.
 GATE_TAG_PREFIX = "gate:"  # plus the switch's environment variable name: which switch hides the tool
 TOOL_SEARCH_ENV = "ENABLE_TOOL_SEARCH"  # Claude Code's switch: `false` means the assistant loads every tool up front, so a smaller default toolset saves tokens
 ToolsetName = Literal["full", "core"]

@@ -41,5 +41,5 @@ For contributors. The per-server notes: what each server is made of and why. The
 
 ## Sim and commands servers (`frc_mcp_sim`, `frc_mcp_vscode`)
 
-- **They run only fixed Gradle commands.** `sim_start` runs `simulate*` tasks with validated `-Pname=value` properties and no shell characters; `wpilib_run` takes a fixed list. A free-form task would be arbitrary code execution. Their boundary is the project-folder allowlist (`SIM_PROJECT_DIR`, `VSCODE_PROJECT_DIR`), not an `*_ALLOW_*` switch. That is the one deliberate exception to "risky means gated"; `wpilib_deploy` is gated.
+- **They run only fixed Gradle commands.** `sim_start` runs `simulate*` tasks with validated `-Pname=value` properties and no shell characters; `wpilib_run` takes a fixed list. A free-form task would be arbitrary code execution. Their boundary is the project-folder allowlist (`SIM_PROJECT_DIR`, `VSCODE_PROJECT_DIR`), not an `*_ALLOW_*` switch. That is the one deliberate exception to "risky means gated"; `wpilib_deploy` is gated. Those Gradle tools are tagged `allowlist`.
 - **Shared Gradle code lives in `frc_mcp_wpilib/gradle/`:** the project rules, one JDK choice for both servers (so they never disagree about Java), one child process and the bounded console.

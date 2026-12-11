@@ -25,7 +25,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "^mcp__plugin_frc-toolkit_[a-z0-9-]+__(nt4_set_value|nt4_release_publisher|wpilib_deploy|wpilib_vendordep|wpilib_set_team|jfr_record|jfr_live|ctre_install|caniv_configure|caniv_flash|systemcore_restart_robot_code|systemcore_reboot|systemcore_provision|systemcore_ssh_forget|systemcore_logs_prune|systemcore_bundle|systemcore_connect|systemcore_disconnect)$",
+        "matcher": "^mcp__plugin_frc-toolkit_[a-z0-9-]+__(caniv_configure|caniv_flash|ctre_install|jfr_live|jfr_record|nt4_release_publisher|nt4_set_value|systemcore_bundle|systemcore_connect|systemcore_disconnect|systemcore_logs_prune|systemcore_provision|systemcore_reboot|systemcore_restart_robot_code|systemcore_ssh_forget|wpilib_deploy|wpilib_set_team|wpilib_vendordep)$",
         "hooks": [
           {
             "type": "command",
@@ -50,7 +50,7 @@
       }
       ,
       {
-        "matcher": "^mcp__plugin_frc-toolkit_wpilog__(wpilog_open|wpilog_list)$",
+        "matcher": "^mcp__plugin_frc-toolkit_wpilog__(wpilog_list|wpilog_open)$",
         "hooks": [
           {
             "type": "command",

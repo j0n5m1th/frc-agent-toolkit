@@ -7,6 +7,7 @@ from fastmcp.tools import ToolResult
 from pydantic import Field
 
 from frc_mcp_core.folders import file_row
+from frc_mcp_core.hooks import OUTSIDE_TAG
 from frc_mcp_core.reply import reply
 
 from .. import config, store, sync
@@ -23,7 +24,7 @@ from ..overview import overview
 from ..store import logs
 
 
-@mcp.tool(annotations={**READ_ONLY_LOCAL, "title": "List logs"}, output_schema=None)
+@mcp.tool(annotations={**READ_ONLY_LOCAL, "title": "List logs"}, output_schema=None, tags={OUTSIDE_TAG})
 @tool_errors
 async def wpilog_list(
     name_contains: NameContains = None,
@@ -44,7 +45,7 @@ async def wpilog_list(
     return reply(out)
 
 
-@mcp.tool(annotations={**READ_ONLY_LOCAL, "title": "Open log"}, output_schema=None)
+@mcp.tool(annotations={**READ_ONLY_LOCAL, "title": "Open log"}, output_schema=None, tags={OUTSIDE_TAG})
 @tool_errors
 async def wpilog_open(path: Annotated[str, Field(description="File name or path of a .wpilog or .dslog (see wpilog_list)")]) -> ToolResult:
     """Open a log: duration, when the robot was enabled (auto/teleop/test), match info and the busiest topics. Becomes the default log. Reopening a file that changed on disk re-reads it. A path outside the project asks you first."""

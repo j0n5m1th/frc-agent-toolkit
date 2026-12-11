@@ -5,6 +5,7 @@ from typing import Annotated, Any, Literal
 from fastmcp.tools import ToolResult
 from pydantic import Field
 
+from frc_mcp_core.hooks import ALLOWLIST_TAG
 from frc_mcp_core.reply import reply
 from frc_mcp_core.toolset import gated_by
 
@@ -15,7 +16,7 @@ from ..app import DEPLOY, FULL_ONLY_TAG, RUN, NameContains, Project, mcp, tool_e
 GRADLE_TASKS = {"build": ["build"], "test": ["test"], "clean": ["clean"], "tasks": ["tasks", "--all"], "install_tools": ["InstallAllTools"]}
 
 
-@mcp.tool(annotations={**RUN, "title": "Run Gradle command"}, output_schema=None)
+@mcp.tool(annotations={**RUN, "title": "Run Gradle command"}, output_schema=None, tags={ALLOWLIST_TAG})
 @tool_errors
 async def wpilib_run(
     command: Annotated[Literal["build", "test", "clean", "tasks", "install_tools"], Field(description="WPILib: Build / Test / Clean, list Gradle tasks, Install tools")],
@@ -50,7 +51,7 @@ async def wpilib_deploy(
     return reply(runner.outcome(run, {"team": number, "debug": debug}))
 
 
-@mcp.tool(annotations={**RUN, "title": "Start WPILib tool"}, output_schema=None, tags={FULL_ONLY_TAG})
+@mcp.tool(annotations={**RUN, "title": "Start WPILib tool"}, output_schema=None, tags={FULL_ONLY_TAG, ALLOWLIST_TAG})
 @tool_errors
 async def wpilib_tool(
     name: Annotated[Literal["Glass", "SysId", "OutlineViewer", "DataLogTool", "wpical"], Field(description="WPILib: Start Tool")],

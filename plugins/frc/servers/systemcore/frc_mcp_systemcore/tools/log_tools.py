@@ -7,6 +7,7 @@ from typing import Annotated, Any, Literal
 from fastmcp.tools import ToolResult
 from pydantic import Field
 
+from frc_mcp_core.hooks import CONFIRM_TAG
 from frc_mcp_core.reply import reply
 
 from .. import config, logs, ssh
@@ -53,7 +54,7 @@ async def systemcore_logs_download(
     return reply({"host": target, "files": saved, "folder": str(config.download_dir() / target)})
 
 
-@mcp.tool(annotations={**PRUNE, "title": "Prune Systemcore logs"}, output_schema=None)
+@mcp.tool(annotations={**PRUNE, "title": "Prune Systemcore logs"}, output_schema=None, tags={CONFIRM_TAG})
 @tool_errors
 async def systemcore_logs_prune(
     keep_newest: Annotated[int | None, Field(ge=1, le=1000, description="Keep the newest N of each kind")] = None,

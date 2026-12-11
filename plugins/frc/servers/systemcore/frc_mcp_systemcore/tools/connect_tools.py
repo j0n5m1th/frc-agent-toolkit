@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from fastmcp.tools import ToolResult
 from pydantic import Field
 
+from frc_mcp_core.hooks import CONFIRM_TAG
 from frc_mcp_core.reply import reply
 
 from .. import connection
@@ -13,7 +14,7 @@ from ..app import CONNECT, mcp, tool_errors
 Network = Literal["systemcore", "radio"]
 
 
-@mcp.tool(annotations={**CONNECT, "title": "Join Systemcore Wi-Fi"}, output_schema=None)
+@mcp.tool(annotations={**CONNECT, "title": "Join Systemcore Wi-Fi"}, output_schema=None, tags={CONFIRM_TAG})
 @tool_errors
 async def systemcore_connect(
     network: Annotated[Network, Field(description="systemcore = its own Wi-Fi; radio = the robot radio")] = "systemcore",
@@ -23,7 +24,7 @@ async def systemcore_connect(
     return reply(await connection.connect(network, wait_s))
 
 
-@mcp.tool(annotations={**CONNECT, "title": "Leave Systemcore Wi-Fi"}, output_schema=None)
+@mcp.tool(annotations={**CONNECT, "title": "Leave Systemcore Wi-Fi"}, output_schema=None, tags={CONFIRM_TAG})
 @tool_errors
 async def systemcore_disconnect(
     network: Annotated[Network, Field(description="Network to leave")] = "systemcore",

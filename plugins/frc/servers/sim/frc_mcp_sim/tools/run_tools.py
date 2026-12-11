@@ -6,6 +6,7 @@ from typing import Annotated, Any
 from fastmcp.tools import ToolResult
 from pydantic import Field
 
+from frc_mcp_core.hooks import ALLOWLIST_TAG
 from frc_mcp_core.reply import reply
 from frc_mcp_wpilib.gradle.console import fold
 
@@ -23,7 +24,7 @@ def _evidence(run: SimRun) -> list[str]:
     return fold(lines[-TAIL_LINES:])
 
 
-@mcp.tool(annotations={**START, "title": "Start simulation"}, output_schema=None)
+@mcp.tool(annotations={**START, "title": "Start simulation"}, output_schema=None, tags={ALLOWLIST_TAG})
 @tool_errors
 async def sim_start(
     props: Annotated[dict[str, str] | None, Field(description="-Pname=value pairs; '' = flag, e.g. {'mode': 'teleop'}")] = None,

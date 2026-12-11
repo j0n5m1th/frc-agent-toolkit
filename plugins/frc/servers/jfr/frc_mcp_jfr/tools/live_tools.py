@@ -6,13 +6,15 @@ from typing import Annotated, Any, Literal
 from fastmcp.tools import ToolResult
 from pydantic import Field
 
+from frc_mcp_core.hooks import CONFIRM_TAG
+
 from .. import jdk, live
 from ..app import HIDDEN_IN_CORE, LOCAL_ONLY, Top, mcp, tool_errors
 from ..errors import JfrError
 from ..support import reply
 
 
-@mcp.tool(annotations={**LOCAL_ONLY, "title": "Look at a running JVM"}, output_schema=None, tags={HIDDEN_IN_CORE})
+@mcp.tool(annotations={**LOCAL_ONLY, "title": "Look at a running JVM"}, output_schema=None, tags={HIDDEN_IN_CORE, CONFIRM_TAG})
 @tool_errors
 async def jfr_live(
     pid: Annotated[int, Field(description="From jfr_list jvms")],
