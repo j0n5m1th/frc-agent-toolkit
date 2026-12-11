@@ -44,7 +44,7 @@ uv run --project plugins/frc --group dev mypy
 uv run --project plugins/frc --group dev ruff check plugins/frc tests evaluations functional_tests
 ```
 
-Run from the repository root (one package: `... python -m pytest tests/systemcore -q`). Run all three before a pull request. `frc-mcp doctor` checks your setup without touching a robot; `frc-mcp demo robot` and `frc-mcp demo log` make practice data. `functional_tests/cli.py` runs the installed servers end to end (about a minute; optional).
+Run from the repository root (one package: `... python -m pytest tests/systemcore -q`). Use `-n 10` at most: one NT4 port per worker. Run all three before a pull request. `frc-mcp doctor` checks your setup without touching a robot; `frc-mcp demo robot` and `frc-mcp demo log` make practice data. `functional_tests/cli.py` runs the installed servers end to end (about a minute; optional).
 
 To try the plugin from your clone, run `claude --plugin-dir plugins/frc`, then `/mcp` to switch off servers you do not need, and check it with `claude plugin validate plugins/frc`. Never leave a server running: stop the fake robot or simulation you start.
 

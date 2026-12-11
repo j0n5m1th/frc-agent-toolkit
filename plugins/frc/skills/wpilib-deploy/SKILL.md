@@ -11,4 +11,6 @@ Needs `vscode`; if tools are missing, say which to switch back on in `/mcp`, the
 2. If `wpilib_deploy` is missing or refused, tell the user to turn on "Allow deploying code to the robot" in `/config`, then reconnect `vscode` in `/mcp`, or restart Claude Code; don't work around it.
 3. Deploy options (`debug`, `offline`, `team`) only when asked.
 4. Afterwards confirm the result. If the robot is reachable, use wpilib-live, and `systemcore-live` for code running and its WPILib version.
-5. Never start background Gradle runs or daemons yourself; if a run hangs, let the timeout end it.
+5. Never start a background Gradle run or daemon yourself.
+
+Cleanup: `wpilib_deploy` ends, or the timeout ends a hang. When it succeeds, the new program keeps running on the robot. Gradle may leave its daemon running; leave it.
