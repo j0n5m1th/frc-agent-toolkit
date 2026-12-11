@@ -11,7 +11,9 @@ from frc_mcp_core.folders import (
     AllowedFolders,
     check_size,
     inside,
+    named_path,
     newest_first,
+    outside_path,
     too_broad,
     walk_folders,
 )
@@ -65,8 +67,7 @@ def search_roots(folder: str | None) -> list[Path]:
     roots = log_roots()
     if not folder:
         return roots
-    given = Path(folder).expanduser()
-    chosen = (given if given.is_absolute() else roots[0] / given).resolve()  # a relative folder is under the project, as the plugin's hook reads it
+    chosen = named_path(folder, roots[0])  # the same resolution ask-outside uses, so a relative folder is under the project
     if not chosen.is_dir():
         raise WPILogError(f"{folder!r} is not a folder.")
     if not inside(chosen, roots):
@@ -113,8 +114,9 @@ def resolve_log(name: str) -> Path:
 
     located = FOLDERS.locate(name, lambda: (p for p in find_logs(roots) if same(p)), roots=roots)
     matches, outside = located.inside, located.outside
-    direct = (given if given.is_absolute() else roots[0] / given).resolve()  # the one path the plugin's hook judged before asking
-    allowed = [p for p in outside if p == direct] if OUTSIDE.enabled() else []  # a log found elsewhere by searching, or through a link, was never asked about
+    named = named_path(name, roots[0])  # the path ask-outside judges for this argument, inside or not
+    asked = outside_path(name, roots[0])  # that path when it leaves the folder, else None: the hook stays quiet and names nothing
+    allowed = [p for p in outside if p == asked] if OUTSIDE.enabled() else []  # a log found by searching, or through another link, was never asked about
     matches, outside = matches + allowed, [p for p in outside if p not in allowed]
     if dslog.is_ds(given):  # either file of a session opens the session; its other file is judged too (it may be a link out)
         canonical = [dslog.canonical(m).resolve() for m in matches]
@@ -124,7 +126,7 @@ def resolve_log(name: str) -> Path:
             files = [f.resolve() for f in dslog.pair(c) if f is not None]
             if all(inside(f, roots) for f in files):
                 return True
-            return OUTSIDE.enabled() and c.parent == direct.parent and all(f.parent == c.parent for f in files)  # beside the file the person was asked about
+            return OUTSIDE.enabled() and c.parent == named.parent and all(f.parent == c.parent for f in files)  # beside the file the person was asked about
 
         safe = [c for c in canonical if together(c)]
         matches, outside = safe, outside + [c for c in canonical if c not in safe]

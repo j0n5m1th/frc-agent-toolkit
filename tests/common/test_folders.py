@@ -10,7 +10,9 @@ from frc_mcp_core.folders import (
     WALK_DEPTH_LIMIT,
     AllowedFolders,
     inside,
+    named_path,
     newest_first,
+    outside_path,
     walk_folders,
 )
 from frc_mcp_ctre.errors import CtreError
@@ -47,6 +49,18 @@ def test_a_fallback_replaces_the_working_directory_only_when_the_setting_is_unse
     assert FOLDERS.roots(lambda: []) == [Path.cwd().resolve()]  # nothing found: the working directory
     monkeypatch.setenv("TEST_ALLOWED_DIRS", str(tmp_path / "x"))
     assert FOLDERS.roots(lambda: [tmp_path]) == [(tmp_path / "x").resolve()]  # the setting always wins
+
+
+def test_named_path_is_the_path_outside_path_asks_about(tmp_path):
+    """One resolution: absolute as given, relative under the root, and `..` leaves it."""
+    root = tmp_path / "robot"
+    root.mkdir()
+    inside_file = root / "logs" / "a.wpilog"
+    assert named_path("logs/a.wpilog", root) == inside_file.resolve()
+    assert outside_path("logs/a.wpilog", root) is None
+    outside_file = tmp_path / "secret.wpilog"
+    assert named_path("../secret.wpilog", root) == outside_path("../secret.wpilog", root) == outside_file.resolve()
+    assert named_path(str(outside_file), root) == outside_file.resolve()
 
 
 def test_inside_means_the_root_itself_or_anything_below_it(tmp_path):

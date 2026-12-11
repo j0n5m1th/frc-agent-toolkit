@@ -17,4 +17,4 @@ Options, hints and prune rules: `references/tools.md`.
 
 `systemcore_os_download` installs nothing: the user updates at robot.local/configure. Download logs first.
 
-One request at a time. Never TCP 1740. Read-only unless pruning. No cleanup needed.
+Never TCP 1740. Read-only unless pruning. No cleanup needed.

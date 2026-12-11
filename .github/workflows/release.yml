@@ -51,6 +51,9 @@ jobs:
           PY
       - name: Run tests
         run: uv run --project plugins/frc --group dev --python 3.13 python -m pytest -q -p no:cacheprovider -n 4
+      - name: Functional tests
+        # Same harness as the test job, on Linux (this job's only runner). --target fake never looks for a real Systemcore.
+        run: uv run --project plugins/frc --group dev --python 3.13 python functional_tests/cli.py --target fake
 
   draft-release:
     name: Draft GitHub release

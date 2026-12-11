@@ -15,7 +15,14 @@ from typing import Any
 from .power import brownout_threshold, threshold_topic
 from .reduce.stats import US_PER_S
 from .scan_loop_can import can_check, counter_topics, loop_check, loop_topics
-from .scan_roles import Choice, ScanTopic, battery_choice, brownout_choice
+from .scan_roles import (
+    LINK_SIGNALS,
+    Choice,
+    ScanTopic,
+    battery_choice,
+    brownout_choice,
+    link_choices,
+)
 from .scan_rows import Row, Window, finite_numbers
 
 LOW_VOLTS = 10.0  # a resting battery should be higher; a load pulls it down
@@ -24,7 +31,9 @@ MIN_SILENT_S = 10.0
 MANY_STOPPED = 5  # this many signals stopping early is read as one cause, not several faults
 MANY_ENABLES = 6  # more enabled periods than this in one log is worth a look
 MAX_EXAMPLES = 3
-LINK = (("packet_loss_pct", ("packetloss",), 5.0), ("trip_ms", ("tripti",), 100.0), ("cpu_pct", ("cpu", "util"), 90.0))
+LINK_LIMITS = {"packet_loss_pct": 5.0, "trip_ms": 100.0, "cpu_pct": 90.0}  # a peak over this is a med flag
+if set(LINK_LIMITS) != {signal.label for signal in LINK_SIGNALS}:  # not assert: python -O would drop it, and a missing limit crashes the scan
+    raise RuntimeError("every link signal needs a peak limit")
 FRACTION_LABELS = ("cpu_pct",)  # a SystemStats topic may be a 0-1 fraction (assumed, not seen on a real match log); the Driver Station log is percent
 _NUMBER = re.compile(r"\d+(\.\d+)?")
 _ERROR_WORD = re.compile(r"\b(?:error|fault|exception)s?\b")  # whole words: "default" is not a fault
@@ -57,7 +66,7 @@ class ScanPlan:
     battery: Choice
     browned: Choice
     threshold: ScanTopic | None  # where the robot publishes its brownout setting, if it does
-    links: dict[str, list[ScanTopic]]
+    links: dict[str, Choice]
     full_loop: ScanTopic | None
     user_loop: ScanTopic | None
     loop_names: list[str]
@@ -68,29 +77,24 @@ class ScanPlan:
         """Every topic whose rows the checks read, once each."""
         loops = [t for t in (self.full_loop, self.user_loop) if t is not None]
         wanted = [*self.text_names, *(t.name for t in self.battery.topics), *(t.name for t in self.browned.topics), *([self.threshold.name] if self.threshold else []),
-                  *(t.name for found in self.links.values() for t in found), *(t.name for t in loops),
+                  *(t.name for choice in self.links.values() for t in choice.topics), *(t.name for t in loops),
                   *(t.name for fields in self.buses.values() for t in fields.values())]
         return list(dict.fromkeys(wanted))
 
 
-def plan(topics: Sequence[ScanTopic], text_names: Sequence[str], known: dict[str, ScanTopic], battery_topic: str | None = None, not_found_hint: str = "") -> ScanPlan:
-    """Choose the topics to read. `topics` are the ones a check may look at, `known` is every topic by name (an explicit battery may be a hidden one).
-    Raises ScanError for a named battery that is missing or not a number."""
+def plan(topics: Sequence[ScanTopic], text_names: Sequence[str], known: dict[str, ScanTopic], battery_topic: str | None = None, not_found_hint: str = "",
+         *, packet_loss: str | None = None, trip: str | None = None, cpu: str | None = None) -> ScanPlan:
+    """Choose the topics to read. `topics` are the ones a check may look at, `known` is every topic by name (an explicit name may be a hidden one).
+    Raises ScanError for a named topic that is missing or not a number."""
     visible: Visible = [(t, t.name.lower()) for t in topics]
     shown = list(topics)
     full_loop, user_loop, loop_names = loop_topics(shown)
     return ScanPlan(visible, list(text_names), battery_choice(shown, battery_topic, known, not_found_hint), brownout_choice(shown), threshold_topic(shown),
-                    {label: _pick(visible, *words)[:1] for label, words, _ in LINK}, full_loop, user_loop, loop_names, counter_topics(shown))
+                    link_choices(shown, known, not_found_hint, packet_loss=packet_loss, trip=trip, cpu=cpu), full_loop, user_loop, loop_names, counter_topics(shown))
 
 
 def _is_bool(topic: ScanTopic) -> bool:
     return topic.type_str == "boolean"
-
-
-def _pick(visible: Visible, *words: str) -> list[ScanTopic]:
-    """Number topics whose lower-case name holds every word, most updates first."""
-    found = [t for t, low in visible if t.is_numeric and all(w in low for w in words)]
-    return sorted(found, key=lambda t: (-t.updates, t.name))
 
 
 def _numbers(rows: TopicRows, topic: ScanTopic) -> list[Row]:
@@ -194,27 +198,42 @@ def _battery(end_us: int, rows: TopicRows, battery_pick: Choice, browned_pick: C
     return out, flags
 
 
-def _link(rows: TopicRows, links: dict[str, list[ScanTopic]]) -> tuple[dict[str, Any], list[str]]:
+def _link(rows: TopicRows, links: dict[str, Choice]) -> tuple[dict[str, Any], list[str]]:
     out: dict[str, Any] = {}
     used: dict[str, str] = {}
+    chosen: dict[str, str] = {}
+    others: dict[str, list[str]] = {}
+    candidates: dict[str, list[str]] = {}
     flags: list[str] = []
-    for label, _, limit in LINK:
-        if not links[label]:
+    for label, choice in links.items():
+        if not choice.topics:
+            if choice.others:
+                candidates[label] = choice.others  # a suggestive name is not the signal
             continue
-        topic = links[label][0]
-        if values := _numbers(rows, topic):
-            peak = max(float(v) for _, v in values)
-            if label in FRACTION_LABELS and topic.unit != "%" and peak <= 1.0 and "systemstats" in topic.name.lower():
-                peak *= 100  # only SystemStats names are read as fractions: a unit-less percent below 1 stays as logged
-            out[label] = round(peak, 1)
-            used[label] = topic.name
-            if peak > limit:
-                flags.append(f"med: {label} peaked at {round(peak, 1)} ({topic.name})")
+        topic = choice.topics[0]
+        if not (values := _numbers(rows, topic)):
+            continue
+        peak = max(float(v) for _, v in values)
+        if label in FRACTION_LABELS and topic.unit != "%" and peak <= 1.0 and "systemstats" in topic.name.lower():
+            peak *= 100  # only SystemStats names are read as fractions: a unit-less percent below 1 stays as logged
+        out[label] = round(peak, 1)
+        used[label] = topic.name
+        chosen[label] = choice.by
+        if choice.others:
+            others[label] = choice.others
+        if peak > LINK_LIMITS[label]:
+            flags.append(f"med: {label} peaked at {round(peak, 1)} ({topic.name})")
     if not out:
         out["checked"] = False
         out["why"] = "no Driver Station or SystemStats link topics"
     else:
-        out["from"] = used  # these are found by name, so say which topic each number came from
+        out["from"] = used
+        out["chosen_by"] = chosen  # convention or an explicit name; a word in the name is not a choice
+        if others:
+            out["others"] = others
+    if candidates:
+        out["candidates"] = candidates
+        out["hint"] = "not used, a name is not proof; pass packet_loss=, trip= or cpu= to scan with one"
     return out, flags
 
 

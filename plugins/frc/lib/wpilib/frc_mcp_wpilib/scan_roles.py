@@ -2,7 +2,8 @@
 
 A topic is used for a role only when the caller named it, or when it follows a logging convention (a leaf name the libraries publish).
 A topic that only has a suggestive name is listed as a candidate and is not used, because a wrong guess looks just like a right
-answer: the first topic with "volt" in its name can be a 5 V rail, not the battery.
+answer: the first topic with "volt" in its name can be a 5 V rail, not the battery. Packet loss, trip time and CPU use the same
+rule: a leaf `PacketLoss`, `TripTimeMS` or `CPUUtilization`, or the topic the caller names.
 
 This is shared by the log server and the live server, so a recorded match and a live robot are scanned by the same rules.
 """
@@ -17,6 +18,25 @@ BATTERY_LEAVES = ("batteryvoltage",)
 BATTERY_PARENTS = ("powerdistribution", "pdh", "pdp", "battery")  # a leaf `Voltage` under one of these is the battery
 BROWNOUT_LEAVES = ("brownedout", "isbrownedout", "brownout")
 MAX_CANDIDATES = 3
+
+
+class LinkSignal(NamedTuple):
+    """One link number. `leaves` are the conventional names; `words` are what a look-alike merely contains (every word)."""
+
+    label: str
+    leaves: tuple[str, ...]
+    words: tuple[str, ...]
+    what: str  # the role in the error: "packet loss '/x' is not among the topics"
+    arg: str  # the name the caller passes
+
+
+# `words` are the old substring guess. They only list candidates now: "tripti" is how RoundTripTime used to be taken for the radio trip.
+LINK_SIGNALS = (
+    LinkSignal("packet_loss_pct", ("packetloss",), ("packetloss",), "packet loss", "packet_loss"),
+    LinkSignal("trip_ms", ("triptimems",), ("tripti",), "trip time", "trip"),
+    LinkSignal("cpu_pct", ("cpuutilization",), ("cpu", "util"), "CPU", "cpu"),
+)
+
 NUMBER_TYPES = ("double", "float", "int")  # NetworkTables spelling: a WPILOG int64 is `int`
 
 
@@ -72,10 +92,24 @@ def by_updates(topics: list[ScanTopic]) -> list[ScanTopic]:
     return sorted(topics, key=lambda t: (-t.updates, t.name))
 
 
-def _candidates(visible: list[ScanTopic], used: set[str], *words: str) -> list[str]:
-    """Topics whose name holds one of `words` but that were not used, most updates first."""
-    found = [t for t in visible if t.name not in used and any(w in t.name.lower() for w in words)]
+def _candidates(visible: list[ScanTopic], used: set[str], *words: str, every: bool = False) -> list[str]:
+    """Topics whose name holds one of `words` (every word, when `every` is set) but that were not used, most updates first."""
+    def holds(name: str) -> bool:
+        low = name.lower()
+        return all(w in low for w in words) if every else any(w in low for w in words)
+
+    found = [t for t in visible if t.name not in used and holds(t.name)]
     return [t.name for t in by_updates(found)[:MAX_CANDIDATES]]
+
+
+def _named_number(explicit: str, known: Mapping[str, ScanTopic], what: str, not_found: str) -> ScanTopic:
+    """The topic the caller named, or ScanError when it is missing or not a number. `what` is the role, in the message."""
+    if explicit not in known:
+        raise ScanError(f"{what} {explicit!r} is not among the topics{f' ({not_found})' if not_found else ''}.")
+    topic = known[explicit]
+    if not topic.is_numeric:
+        raise ScanError(f"{what} {explicit!r} is type {topic.type_str}; {NUMBER_HINT}.")
+    return topic
 
 
 def battery_choice(visible: list[ScanTopic], explicit: str | None, known: dict[str, ScanTopic], not_found: str = "") -> Choice:
@@ -84,11 +118,7 @@ def battery_choice(visible: list[ScanTopic], explicit: str | None, known: dict[s
     name-only matches are listed. `known` holds every topic (hidden ones too); `not_found` is a hint added to the missing-topic error."""
     numbers = [t for t in visible if t.is_numeric]
     if explicit:
-        if explicit not in known:
-            raise ScanError(f"battery {explicit!r} is not among the topics{f' ({not_found})' if not_found else ''}.")
-        if not known[explicit].is_numeric:
-            raise ScanError(f"battery {explicit!r} is type {known[explicit].type_str}; it must be a number (double, float or int).")
-        return Choice([known[explicit]], "explicit", _candidates(numbers, {explicit}, "battery"))
+        return Choice([_named_number(explicit, known, "battery", not_found)], "explicit", _candidates(numbers, {explicit}, "battery"))
     matched = []
     for t in numbers:
         leaf, parents = leaf_and_parents(t.name)
@@ -107,3 +137,23 @@ def brownout_choice(visible: list[ScanTopic]) -> Choice:
     if matched:
         return Choice(matched, "convention")
     return Choice(others=_candidates(booleans, set(), "brown"))
+
+
+def link_choices(visible: list[ScanTopic], known: Mapping[str, ScanTopic], not_found: str = "", *, packet_loss: str | None = None, trip: str | None = None, cpu: str | None = None) -> dict[str, Choice]:
+    """Packet loss, trip time and CPU: the topic the caller named, else a conventional leaf (`PacketLoss`, `TripTimeMS`, `CPUUtilization`),
+    the one with the most updates when several match. A topic that only contains the words is listed and not used. `known` holds every topic
+    (hidden ones too); `not_found` is a hint added to the missing-topic error."""
+    numbers = [t for t in visible if t.is_numeric]
+    named = {"packet_loss": packet_loss, "trip": trip, "cpu": cpu}
+    out = {}
+    for signal in LINK_SIGNALS:
+        if explicit := named[signal.arg]:
+            topic = _named_number(explicit, known, signal.what, not_found)
+            out[signal.label] = Choice([topic], "explicit", _candidates(numbers, {explicit}, *signal.words, every=True))
+            continue
+        matched = by_updates([t for t in numbers if leaf_and_parents(t.name)[0] in signal.leaves])
+        if matched:
+            out[signal.label] = Choice(matched[:1], "convention", [t.name for t in matched[1:MAX_CANDIDATES + 1]])
+        else:
+            out[signal.label] = Choice(others=_candidates(numbers, set(), *signal.words, every=True))
+    return out

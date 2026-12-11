@@ -17,9 +17,9 @@ from pathlib import Path
 
 import fake_log
 from benchmark_naive import tokens
-from eval_common import atomic_write_text
 from fastmcp import Client
 
+from frc_mcp_wpilib.files import write_atomic
 from frc_mcp_wpilog.logfile import LogFile
 from frc_mcp_wpilog.spec import SPEC
 from frc_mcp_wpilog.store import logs
@@ -104,7 +104,7 @@ def main(argv: list[str] | None = None) -> int:
         over, results = asyncio.run(run_all(Path(tmp)))
     sys.stdout.write(render(over, results) + "\n")
     if args.json:
-        atomic_write_text(Path(args.json), json.dumps({"overhead": over, "results": results}, indent=2))
+        write_atomic(Path(args.json), json.dumps({"overhead": over, "results": results}, indent=2))
     return 0
 
 
