@@ -4,7 +4,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
-Nothing yet.
+- **Scan:** packet loss, trip time and CPU are read only from a conventional leaf (`PacketLoss`, `TripTimeMS`, `CPUUtilization`) or from a topic you name (`packet_loss=`, `trip=`, `cpu=`). A topic that only has those words in its name is listed as a candidate and is not used. Each link number says `chosen_by`, as the battery already does.
 
 ## [0.1.0] - not yet released
 
