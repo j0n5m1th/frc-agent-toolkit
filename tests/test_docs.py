@@ -223,3 +223,26 @@ def test_the_start_here_skill_and_readme_table_name_the_servers_each_skill_needs
     assert "wpilib-build" in start and start.count("`ctre-tools`") >= 2
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "`wpilib-build`" in readme and readme.count("`ctre-tools`") >= 3
+
+
+def nt4_max_workers() -> int:
+    """The cap in tests/nt4/nt_helpers.py: one NT4 port per pytest-xdist worker."""
+    text = (ROOT / "tests" / "nt4" / "nt_helpers.py").read_text(encoding="utf-8")
+    match = re.search(r"^MAX_WORKERS = (\d+)$", text, re.M)
+    assert match is not None, "MAX_WORKERS is not assigned in tests/nt4/nt_helpers.py"
+    return int(match.group(1))
+
+
+def stated_worker_ceiling(text: str, name: str) -> int:
+    """The `-n` cap a doc states, as `at most `-n 5`` or ``-n 10` at most`."""
+    found = [int(a or b) for a, b in re.findall(r"at most `-n (\d+)`|`-n (\d+)` at most", text)]
+    assert len(found) == 1, f"{name} should state one worker ceiling, found {found}"
+    return found[0]
+
+
+def test_the_worker_ceiling_in_agents_and_contributing_matches_the_nt4_ports():
+    # AGENTS.md and CONTRIBUTING.md restate the port cap, so the number they state has to equal MAX_WORKERS.
+    ceiling = nt4_max_workers()
+    for name in ("AGENTS.md", "CONTRIBUTING.md"):
+        stated = stated_worker_ceiling((ROOT / name).read_text(encoding="utf-8"), name)
+        assert stated == ceiling, f"{name} says -n {stated} at most; the NT4 tests allow {ceiling}"
