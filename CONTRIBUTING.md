@@ -44,7 +44,7 @@ uv run --project plugins/frc --group dev mypy
 uv run --project plugins/frc --group dev ruff check plugins/frc tests evaluations functional_tests
 ```
 
-Run from the repository root (one package: `... python -m pytest tests/systemcore -q`). Use `-n 10` at most: one NT4 port per worker. Run all three before a pull request. `frc-mcp doctor` checks your setup without touching a robot; `frc-mcp demo robot` and `frc-mcp demo log` make practice data. `functional_tests/cli.py` runs the installed servers end to end (about a minute; optional).
+Run from the repository root (one package: `... python -m pytest tests/systemcore -q`). Use `-n 10` at most: one NT4 port per worker. Run all three before a pull request. `frc-mcp doctor` checks your setup without touching a robot; `frc-mcp demo robot` and `frc-mcp demo log` make practice data. `functional_tests/cli.py` runs the installed servers end to end (about a minute). CI runs it on Linux and macOS.
 
 To try the plugin from your clone, run `claude --plugin-dir plugins/frc`, then `/mcp` to switch off servers you do not need, and check it with `claude plugin validate plugins/frc`. Never leave a server running: stop the fake robot or simulation you start.
 
@@ -68,7 +68,7 @@ To try the plugin from your clone, run `claude --plugin-dir plugins/frc`, then `
 
 ### Where things live
 
-Code is under `plugins/frc/`: `lib/core/frc_mcp_core` (shared by every server), `lib/wpilib/frc_mcp_wpilib` (shared by the WPILib servers), `lib/ctre/frc_mcp_ctre` and `lib/systemcore/frc_mcp_systemcore_common` (shared by some), and `servers/<key>/frc_mcp_<package>` (one per server: `nt4`, `wpilog`, `sim`, `vscode`, `systemcore`, `jfr`, `ctre-tools`, `ctre-owlet`, `ctre-passerine`, `ctre-caniv`, `ctre-diag`). `tests/<name>/` mirrors each package, `evaluations/` holds practice data and benchmarks, and `functional_tests/` is the manual end-to-end check. Why it is split this way, and the import rules, are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Code is under `plugins/frc/`: `lib/core/frc_mcp_core` (shared by every server), `lib/wpilib/frc_mcp_wpilib` (shared by the WPILib servers), `lib/ctre/frc_mcp_ctre` and `lib/systemcore/frc_mcp_systemcore_common` (shared by some), and `servers/<key>/frc_mcp_<package>` (one per server: `nt4`, `wpilog`, `sim`, `vscode`, `systemcore`, `jfr`, `ctre-tools`, `ctre-owlet`, `ctre-passerine`, `ctre-caniv`, `ctre-diag`). `tests/<name>/` mirrors each package, `evaluations/` holds practice data and benchmarks, and `functional_tests/` is the end-to-end check. Why it is split this way, and the import rules, are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ### Ground rules
 

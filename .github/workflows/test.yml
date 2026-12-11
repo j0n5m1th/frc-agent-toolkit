@@ -61,6 +61,12 @@ jobs:
         run: uv sync --project plugins/frc --group dev --frozen --python 3.13
       - name: Run tests
         run: uv run --project plugins/frc --group dev --python 3.13 python -m pytest -q -p no:cacheprovider -n 4
+      - name: Functional tests
+        # Starts each installed server over stdio. --target fake never looks for a real Systemcore.
+        # Windows is skipped: the CTRE stand-ins are .cmd files, and the tool runner starts a program with no shell
+        # (CreateProcess), which cannot run a batch file. Linux and macOS use a shell script.
+        if: runner.os != 'Windows'
+        run: uv run --project plugins/frc --group dev --python 3.13 python functional_tests/cli.py --target fake
 
   plugin-validate:
     name: Plugin validate (advisory)
