@@ -1,7 +1,9 @@
 """The robot-network check resolves a name once, needs every answer to be private, and connections go to the checked address."""
 
+import asyncio
 import ipaddress
 import socket
+import threading
 
 import pytest
 from envelope_helpers import j
@@ -279,3 +281,94 @@ def test_a_request_to_an_ipv6_loopback_literal_connects_there_and_never_follows_
         server.shutdown()
         server.server_close()
         thread.join(5)
+
+
+async def _requests_overlap(monkeypatch, calls: list[tuple[str, str]]) -> list[bool]:
+    """True for each call that was inside `_request_sync` at the same time as another. A lone caller waits, then times out."""
+    barrier = threading.Barrier(len(calls))
+    overlapped: list[bool] = []
+
+    def fake(host, service, path, method, body, timeout):
+        try:
+            barrier.wait(1.0)
+        except threading.BrokenBarrierError:
+            overlapped.append(False)
+        else:
+            overlapped.append(True)
+        return {"path": path}
+
+    monkeypatch.setattr(net, "_request_sync", fake)
+    await asyncio.wait_for(asyncio.gather(*(net.request_json(host, service, f"/{i}") for i, (host, service) in enumerate(calls))), 5)
+    return overlapped
+
+
+async def test_two_hwmon_requests_to_one_host_do_not_overlap(monkeypatch):
+    overlapped = await _requests_overlap(monkeypatch, [("10.0.0.1", "hwmon"), ("10.0.0.1", "hwmon")])
+    assert overlapped == [False, False]
+
+
+async def test_hwmon_on_two_hosts_and_another_service_may_overlap(monkeypatch):
+    """The same barrier reports an overlap when the lock does not apply, so the test above cannot pass by never starting the second call."""
+    assert await _requests_overlap(monkeypatch, [("10.0.0.1", "hwmon"), ("10.0.0.2", "hwmon")]) == [True, True]
+    assert await _requests_overlap(monkeypatch, [("10.0.0.1", "hwmon"), ("10.0.0.1", "diag")]) == [True, True]
+
+
+def test_a_second_event_loop_does_not_drop_the_hwmon_lock(monkeypatch):
+    """A loop running in another thread must not clear the lock the first loop is holding, or its next call overlaps."""
+    state = {"n": 0, "max": 0}
+    counted = threading.Lock()
+    holding = threading.Event()
+    release = threading.Event()
+    other_done = threading.Event()
+    next_inside = threading.Event()
+    errors: list[BaseException] = []
+
+    def fake(host, service, path, method, body, timeout):
+        track = path in ("/hold", "/next")
+        if track:
+            with counted:
+                state["n"] += 1
+                state["max"] = max(state["max"], state["n"])
+        try:
+            if path == "/hold":
+                holding.set()
+                assert release.wait(5)
+            elif path == "/next":
+                next_inside.set()
+        finally:
+            if track:
+                with counted:
+                    state["n"] -= 1
+        return {"path": path}
+
+    monkeypatch.setattr(net, "_request_sync", fake)
+
+    async def first():
+        hold = asyncio.create_task(net.request_json("10.0.0.1", "hwmon", "/hold"))
+        assert await asyncio.to_thread(holding.wait, 5)
+        assert await asyncio.to_thread(other_done.wait, 5)
+        nxt = asyncio.create_task(net.request_json("10.0.0.1", "hwmon", "/next"))
+        overlapped = await asyncio.to_thread(next_inside.wait, 0.5)  # enters now only if the lock was dropped
+        release.set()
+        await hold
+        await nxt
+        assert overlapped is False
+
+    def other():
+        try:
+            assert holding.wait(5)
+            asyncio.run(net.request_json("10.0.0.1", "hwmon", "/other"))
+        except BaseException as e:  # the thread must not die quietly
+            errors.append(e)
+        finally:
+            other_done.set()
+
+    thread = threading.Thread(target=other)
+    thread.start()
+    try:
+        asyncio.run(first())
+    finally:
+        release.set()
+        thread.join(5)
+    assert errors == [] and not thread.is_alive()
+    assert state["max"] == 1

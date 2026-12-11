@@ -20,15 +20,17 @@ from .windows import FIND_NAMES_HINT
 
 
 @serialized
-def scan(log: LogLike, battery_topic: str | None = None) -> dict[str, Any]:
+def scan(log: LogLike, battery_topic: str | None = None, *, packet_loss: str | None = None, trip: str | None = None, cpu: str | None = None) -> dict[str, Any]:
     """The usual trouble in a log: `flags` ranked high to low, then the numbers behind them. Times are seconds after the first
-    autonomous (else the first enable, else the log start; `t0` says which). `battery_topic` names the battery voltage topic;
-    without it only a topic with a conventional name is used (see `frc_mcp_wpilib.scan_roles`)."""
+    autonomous (else the first enable, else the log start; `t0` says which). A named topic (`battery_topic`, `packet_loss`, `trip`, `cpu`)
+    is used for that role; without one, only a conventional leaf is (see `frc_mcp_wpilib.scan_roles`)."""
     visible, everything = scan_topics(log)
-    if battery_topic in log.topics and (why := log.topics[battery_topic].unusable_for("`wpilog_scan`")) is not None:
-        raise WPILogError(why)
+    for named in (battery_topic, packet_loss, trip, cpu):
+        if named in log.topics and (why := log.topics[named].unusable_for("`wpilog_scan`")) is not None:
+            raise WPILogError(why)
     try:
-        plan = core.plan(visible, [n for n in text_topics(log) if n in log.topics], everything, battery_topic, FIND_NAMES_HINT)
+        plan = core.plan(visible, [n for n in text_topics(log) if n in log.topics], everything, battery_topic, FIND_NAMES_HINT,
+                         packet_loss=packet_loss, trip=trip, cpu=cpu)
     except ScanError as e:
         raise WPILogError(str(e)) from e
     rows = log.rows(plan.names)  # one pass over the file for every topic the checks read

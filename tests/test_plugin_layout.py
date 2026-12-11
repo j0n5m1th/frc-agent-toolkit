@@ -175,6 +175,14 @@ def test_every_skill_stays_under_250_words():
         assert len((skill / "SKILL.md").read_text(encoding="utf-8").split()) < 250, skill.name
 
 
+def test_every_skill_has_a_cleanup_sentence():
+    # AGENTS.md: a skill ends with cleanup rules so nothing is left running. The skills say that as
+    # "Cleanup:", "No cleanup needed", or "Nothing keeps running".
+    sentence = re.compile(r"(?i)cleanup:|no cleanup needed|nothing keeps running")
+    missing = [skill.name for skill in SKILLS if not sentence.search((skill / "SKILL.md").read_text(encoding="utf-8"))]
+    assert not missing, f"no cleanup sentence: {missing}"
+
+
 def test_plugin_readme_is_short_and_license_matches_the_root():
     words = len((PLUGIN / "README.md").read_text(encoding="utf-8").split())
     assert 100 <= words <= 250, words
