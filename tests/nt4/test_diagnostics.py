@@ -67,19 +67,11 @@ async def test_diagnostic_handles_connection_dropping_after_connect(monkeypatch,
     assert session.closed
 
 
-@pytest.mark.parametrize(
-    "args",
-    [
-        ["check", "--timeout", "nan"],
-        ["check", "--timeout", "0"],
-        ["check", "--timeout", "61"],
-        ["--host", "127.0.0.1"],
-    ],
-)
-def test_cli_rejects_bad_options(args):
+def test_cli_entry_point_rejects_bad_option_in_a_real_process():
+    """The bad-option cases are checked in-process in test_cli.py; this one runs the real `python -c` entry point. The timeout is generous because a cold start can be slow."""
     result = subprocess.run(
-        [sys.executable, "-c", NT4_MAIN, *args],
-        capture_output=True, text=True, timeout=10,
+        [sys.executable, "-c", NT4_MAIN, "check", "--timeout", "nan"],
+        capture_output=True, text=True, timeout=120, check=False,
     )
     assert result.returncode != 0
     assert "error:" in result.stderr
