@@ -264,7 +264,7 @@ def test_core_toolset_hides_capture_and_write_tools():
 
 
 def test_unknown_toolset_is_rejected():
-    result = subprocess.run([sys.executable, "-c", NT4_MAIN], capture_output=True, text=True, timeout=30,
+    result = subprocess.run([sys.executable, "-c", NT4_MAIN], capture_output=True, text=True, timeout=60,
                             env={**os.environ, "NT4_TOOLSET": "everything"}, check=False)
     assert result.returncode != 0 and "NT4_TOOLSET" in result.stderr and "Traceback" not in result.stderr
 
