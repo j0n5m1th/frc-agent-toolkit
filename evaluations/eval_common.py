@@ -1,10 +1,8 @@
-"""Small helpers shared by the evaluation scripts (paths, number checks, fake-robot process, atomic writes)."""
+"""Small helpers shared by the evaluation scripts (paths, number checks, fake-robot process)."""
 
 import contextlib
 import math
-import os
 import sys
-import tempfile
 from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 from subprocess import DEVNULL, Popen, TimeoutExpired
@@ -45,20 +43,6 @@ def valid_tool_call_counts(calls: object) -> bool:
 def reject_constant(value: str) -> NoReturn:
     """json.loads(parse_constant=...) hook: refuse NaN and Infinity."""
     raise ValueError(f"non-finite JSON value: {value}")
-
-
-def atomic_write_text(path: Path, text: str, encoding: str = "utf-8") -> None:
-    """Write via a temporary sibling file and os.replace so readers never see a half-written file."""
-    path = Path(path)
-    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding=encoding) as handle:
-            handle.write(text)
-        os.replace(tmp_name, path)
-    except BaseException:
-        with contextlib.suppress(OSError):
-            os.unlink(tmp_name)
-        raise
 
 
 def _spawn_fake_robot(port: int, extra_args: Iterable[str]) -> Popen:
