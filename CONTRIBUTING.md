@@ -44,7 +44,7 @@ uv run --project plugins/frc --group dev mypy
 uv run --project plugins/frc --group dev ruff check plugins/frc tests evaluations functional_tests
 ```
 
-Run from the repository root (one package: `... python -m pytest tests/systemcore -q`). Use `-n 10` at most: one NT4 port per worker. Run all three before a pull request. `frc-mcp doctor` checks your setup without touching a robot; `frc-mcp demo robot` and `frc-mcp demo log` make practice data. `functional_tests/cli.py` runs the installed servers end to end (about a minute). CI runs it on Linux and macOS.
+Run from the repository root (one package: `... python -m pytest tests/systemcore -q`). Use `-n 10` at most: one NT4 port per worker. Run all three before a pull request. `frc-mcp doctor` checks your setup without touching a robot; `frc-mcp demo robot` and `frc-mcp demo log` make practice data. `functional_tests/cli.py` runs the installed servers end to end (a minute). CI runs it on Linux and macOS.
 
 To try the plugin from your clone, run `claude --plugin-dir plugins/frc`, then `/mcp` to switch off servers you do not need, and check it with `claude plugin validate plugins/frc`. Never leave a server running: stop the fake robot or simulation you start.
 
@@ -55,7 +55,7 @@ To try the plugin from your clone, run `claude --plugin-dir plugins/frc`, then `
 | I want to... | Change | Also |
 |---|---|---|
 | Add a tool | A module in `servers/<key>/frc_mcp_<key>/tools/`; list it in `SPEC.tool_modules` in `spec.py` | A test under `tests/<key>/`; a row in the server's guide (a test checks it); the token baseline. Every tool costs schema tokens, so think first |
-| Make a tool change something | Gate it (`gated`) or tag it `confirm`. Tag a project-file edit or an outside path, or `allowlist` for the three Gradle tools | The matchers in `plugins/frc/hooks/hooks.json` must equal those tags (`tests/test_plugin_hooks.py`) |
+| Make a tool change something | Gate it (`gated`) or tag it `confirm`; tag a project-file edit or outside path, or `allowlist` for Gradle tools | `plugins/frc/hooks/hooks.json` must match (`tests/test_plugin_hooks.py`) |
 | Add a setting | The server's `config.py`, using the readers in `frc_mcp_core/settings.py` | A row in [docs/SETTINGS.md](docs/SETTINGS.md) (a test checks it) |
 | Add a server | `servers/<key>/` with its own `pyproject.toml`, `spec.py`, `app.py`, `tools/` (copy a small one such as `jfr`) | Entry point, the plugin's `.mcp.json`, `docs/mcp.json.example`, a guide, `tests/<key>/`, the layering rules in `tests/common/test_layering.py`, the token baseline |
 | Add a reducer | `frc_mcp_wpilib/reduce/types.py` and `reduce/stats.py` | Tests in `tests/nt4/capture/test_reductions.py`; the table in `docs/NT4.md`. Never measure across a gap |
