@@ -213,6 +213,9 @@ def run_power(plan: PowerPlan, rows: Mapping[str, Sequence[Row]], windows: Seque
     out = analyze_power(rows[battery.name] if battery else (), [rows[t.name] for t in plan.browned.topics], series, threshold, windows, origin_us, labels)
     if battery:
         out["battery"] = {"topic": battery.name, "chosen_by": plan.battery.by, **({"others": plan.battery.others} if plan.battery.others else {})}
+    else:  # battery_v_then is empty without one: say why, so it is not read as "no sag"
+        out["battery"] = {"checked": False, "why": "no topic follows a battery name; pass battery=<topic>",
+                          **({"candidates": plan.battery.others} if plan.battery.others else {})}
     out["currents"] = {"chosen_by": plan.sources.by, "topics": [t.name for t in plan.sources.topics]}
     if any("channel" in r for r in out["top_current"]) and not labels:
         out["hint"] = "channels are numbers: the robot can publish a PdhChannels map so they show device names (docs/ROBOT_INFO.md)"

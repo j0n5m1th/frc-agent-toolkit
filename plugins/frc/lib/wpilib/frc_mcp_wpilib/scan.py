@@ -24,6 +24,7 @@ from .scan_roles import (
     link_choices,
 )
 from .scan_rows import Row, Window, finite_numbers
+from .swerve import pick_pair
 
 LOW_VOLTS = 10.0  # a resting battery should be higher; a load pulls it down
 MIN_SILENT_UPDATES = 100  # a topic with fewer updates is event-driven; its silence says nothing
@@ -82,6 +83,14 @@ class ScanPlan:
         return list(dict.fromkeys(wanted))
 
 
+def _nothing_found(out: dict[str, Any]) -> str:
+    """The flag line when nothing was flagged: it names the checks that could not run, so a quiet scan is not read as a clean robot."""
+    skipped = [name for name, block in out.items() if isinstance(block, dict) and block.get("checked") is False]
+    if not skipped:
+        return "none found by these checks"
+    return f"none found, but {', '.join(skipped)} could not be checked (see each one's why)"
+
+
 def plan(topics: Sequence[ScanTopic], text_names: Sequence[str], known: dict[str, ScanTopic], battery_topic: str | None = None, not_found_hint: str = "",
          *, packet_loss: str | None = None, trip: str | None = None, cpu: str | None = None) -> ScanPlan:
     """Choose the topics to read. `topics` are the ones a check may look at, `known` is every topic by name (an explicit name may be a hidden one).
@@ -135,7 +144,8 @@ def _messages(rows: TopicRows, names: list[str], origin: int) -> tuple[dict[str,
             first_text.setdefault(key, text[:100])
     errors.sort()
     warnings.sort()
-    out: dict[str, Any] = {"errors": len(errors), "warnings": len(warnings), "overruns": len(overruns)}
+    out: dict[str, Any] = {"errors": len(errors), "warnings": len(warnings), "overruns": len(overruns),
+                           "lines": sum(len(rows[name]) for name in names), "searched": names[:MAX_EXAMPLES] + ([f"+{len(names) - MAX_EXAMPLES} more"] if len(names) > MAX_EXAMPLES else [])}
     if errors:
         out["first_errors"] = [[t, s[:120]] for t, s in errors[:MAX_EXAMPLES]]
     if warnings:
@@ -281,6 +291,9 @@ def run(plan: ScanPlan, rows: TopicRows, ctx: ScanContext) -> dict[str, Any]:
             out["stopped_early"] = silent
         flags += more
     order = {"high": 0, "med": 1, "low": 2}
-    out["flags"] = sorted(flags, key=lambda f: (order[f.split(":", 1)[0]], "brownout flag" not in f)) or ["none found by these checks"]  # a brownout leads its tier
+    out["flags"] = sorted(flags, key=lambda f: (order[f.split(":", 1)[0]], "brownout flag" not in f)) or [_nothing_found(out)]  # a brownout leads its tier
     out["not_checked"] = "wiring, mechanisms, the drivetrain and signals not named above: query them directly"
+    swerve = pick_pair({t.name: t.type_str for t, _ in plan.visible})
+    if swerve.measured and swerve.setpoint:
+        out["swerve_logged"] = f"{swerve.measured} and {swerve.setpoint}: run the swerve check on them"
     return out

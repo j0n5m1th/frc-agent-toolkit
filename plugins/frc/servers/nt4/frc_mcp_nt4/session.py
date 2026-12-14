@@ -236,6 +236,7 @@ class NT4Session:
             self._idle.cancel()
             self._idle = None
         if self._inst is not None:
+            self._inst.flush()  # send anything written just before; destroying the instance drops what is still queued
             self.capture_registry.close()
             self._publishers.close()
             self._discovery = None

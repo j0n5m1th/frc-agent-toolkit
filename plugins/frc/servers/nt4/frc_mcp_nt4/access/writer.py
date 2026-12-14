@@ -81,6 +81,9 @@ def set_value(inst: ntcore.NetworkTableInstance, publishers: PublisherRegistry, 
     type_str = _publish_type(ctx, publishers, type_str)
     nt_value = convert_value(type_str, value, local_time_us)
     _send(ctx, publishers, type_str, nt_value, opts.default)
+    # ntcore sends on its own schedule; a release or disconnect before then drops the value (seen on a simulation:
+    # set, then disconnect at once, and the robot never got it), so send it now
+    inst.flush()
     if opts.publisher_ttl_s is not None:
         _arm_ttl(inst, publishers, name, opts.publisher_ttl_s)
     publishers.discard_ghost(name)  # live again
@@ -95,6 +98,7 @@ def unpublish(inst: ntcore.NetworkTableInstance, publishers: PublisherRegistry, 
     Raises NT4Error: when writes are disabled or `name` is outside NT4_WRITE_PREFIXES.
     """
     _check_writable(name, port)
+    inst.flush()  # a value set just before must reach the server before our publisher goes
     released = _release(inst, publishers, name)
     _log.info("write topic=%s unpublish released=%s", name, released)
     return released

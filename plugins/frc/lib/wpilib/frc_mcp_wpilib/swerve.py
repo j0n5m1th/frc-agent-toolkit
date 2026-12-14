@@ -31,6 +31,7 @@ STATE_TYPE = "struct:SwerveModuleState[]"
 CONVENTIONS = (("swervestates", "measured", ("setpointsoptimized", "setpoints")), ("drivestate", "modulestates", ("moduletargets",)))
 MODULE_BYTES = 16  # a double speed and a double angle
 MAX_OTHERS = 3
+MODULE_ORDER = "counted from 0 in the order the robot logs them; CTRE's and AdvantageKit's templates use front-left, front-right, back-left, back-right (their docs, not checked on a robot)"
 MOVING_MPS = 0.1  # below this commanded speed a module's angle is not being asked to do anything
 LAG_FACTOR = 2.0  # a module whose p95 error is this many times the median of all modules' is lagging
 LAG_SPEED_MPS, LAG_ANGLE_DEG = 0.3, 10.0  # ...and its error is at least this big, so a tiny difference is never a flag
@@ -102,7 +103,8 @@ def analyze(measured: Samples, setpoint: Samples, windows: Sequence[Window], ori
         if angle_err[k]:
             row |= {"angle_err_mean_deg": round(sum(angle_err[k]) / len(angle_err[k]), 1), "angle_err_p95_deg": round(percentile(sorted(angle_err[k]), 95), 1)}
         modules.append(row)
-    return {"modules": modules, "worst_speed_err": {"module": worst[1], "mps": round(worst[0], 2), "at_s": seconds_since(worst[2], origin_us)}}
+    return {"modules": modules, "worst_speed_err": {"module": worst[1], "mps": round(worst[0], 2), "at_s": seconds_since(worst[2], origin_us)},
+            "module_order": MODULE_ORDER}
 
 
 def lagging(modules: Sequence[dict[str, Any]]) -> list[str]:

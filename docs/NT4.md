@@ -46,6 +46,7 @@ You do not need to name tools. Describe what you want and the assistant picks on
 | `nt4_inspect` | Who is connected, and who publishes or reads a topic | "Who publishes /Tunables/ShooterRPS?" |
 | `nt4_health` | A Systemcore (port 6810): battery, CPU, CAN, alerts, ranked | "Is the controller OK?" |
 | `nt4_set_value`, `nt4_release_publisher` | Write a value, or release what you published (off by default) | "Set /Tunables/Testing/ShooterRPS to 50." |
+| `nt4_step` | Tuning: change a goal and measure the response from that moment: overshoot, rise and settling time, final error (off by default, like writes) | "Step the arm goal to 45 and tell me how it settled." |
 
 Prompts you can pick in your assistant, if it supports them: `explore_robot`, `diagnose_mechanism`, `compare_robot_signals`, `check_signal_steadiness`, `diagnose_connection`. They only read.
 

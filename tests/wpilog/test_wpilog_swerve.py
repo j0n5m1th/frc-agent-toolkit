@@ -179,3 +179,16 @@ async def test_a_handful_of_updates_is_not_enough_to_call_a_drivetrain_clean(log
     await file_tools.wpilog_open("short.wpilog")
     out = text(await data_tools.wpilog_swerve())
     assert out["status"] == "no_match" and "at least 10" in out["reason"]
+
+
+async def test_the_scan_points_to_the_swerve_check_when_swerve_arrays_are_logged(swerve_log):
+    # seen on a simulation: a triage that read only the scan never looked at a lagging module
+    await file_tools.wpilog_open("swerve.wpilog")
+    out = text(await data_tools.wpilog_scan())
+    assert MEASURED in out["swerve_logged"] and SETPOINT in out["swerve_logged"]
+
+
+async def test_the_reply_says_how_modules_are_numbered(swerve_log):
+    await file_tools.wpilog_open("swerve.wpilog")
+    out = text(await data_tools.wpilog_swerve())
+    assert "counted from 0" in out["module_order"] and "front-left" in out["module_order"]

@@ -218,11 +218,13 @@ def allocation_report(samples: list[dict[str, Any]], by: str, match: str | None,
         weight = float(e.get("weight") or 0)
         total += weight
         cls = java_class(_name(e.get("objectClass")))
-        if needle and needle not in cls.lower():
+        frames = stack_labels(e, 8) if needle else []  # the stacks are read only when asked for
+        # a class, or a method from a by=site row: seen on a simulation, a site name matched nothing when only classes were searched
+        if needle and needle not in cls.lower() and not any(needle in frame.lower() for frame in frames):
             continue
-        by_key[cls if by == "class" else (stack_labels(e, 1) or ["?"])[0]] += weight
+        by_key[cls if by == "class" else ((frames or stack_labels(e, 1))[:1] or ["?"])[0]] += weight
         if needle:
-            stacks[tuple(stack_labels(e, 8))] += weight
+            stacks[tuple(frames)] += weight
     mb = 2**20
     out: dict[str, Any] = {"total_mb": round(total / mb, 1), "samples": len(samples)}
     if seconds:

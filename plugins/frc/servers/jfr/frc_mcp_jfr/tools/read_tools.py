@@ -65,7 +65,7 @@ async def jfr_memory(
     *,
     view: Annotated[Literal["gc", "alloc", "leaks"], Field(description="gc pauses and heap; alloc by class or site; leaks candidates")],
     group_by: Annotated[Literal["class", "site"], Field(description="alloc: group by")] = "class",
-    match: Annotated[str | None, Field(description="alloc: class substring; adds real call stacks")] = None,
+    match: Annotated[str | None, Field(description="alloc: class or method substring; adds real call stacks")] = None,
     top: Top = 10,
 ) -> ToolResult:
     """GC pauses and heap trend, allocation by class or site, or leak candidates (needs 90+ s). Read the real stacks (match=) before blaming a method."""

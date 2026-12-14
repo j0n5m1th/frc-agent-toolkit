@@ -75,7 +75,7 @@ async def test_scan_says_what_it_could_not_check(log_dir):
     assert len(json.dumps(out)) < 1500
 
 
-async def test_scan_of_a_clean_log_says_nothing_was_found(log_dir):
+async def test_scan_of_a_log_with_nothing_to_check_names_what_it_could_not_check(log_dir):
     w = LogWriter()
     enabled = w.start("DS:enabled", "boolean", "", BASE)
     for t, v in ((0, False), (1, True), (5, False)):
@@ -83,7 +83,8 @@ async def test_scan_of_a_clean_log_says_nothing_was_found(log_dir):
     w.save(log_dir / "clean.wpilog")
     await file_tools.wpilog_open("clean.wpilog")
     out = text(await data_tools.wpilog_scan())
-    assert out["flags"] == ["none found by these checks"]
+    # a quiet scan must not read as a clean robot: a plain WPILib sim log has none of the conventional topics
+    assert out["flags"] == ["none found, but messages, battery, link, loop could not be checked (see each one's why)"]
 
 
 async def test_query_by_mode_answers_once_per_enabled_period(log_dir):
@@ -588,3 +589,16 @@ async def test_the_brownout_setting_is_read_from_the_log_and_the_default_is_labe
     default = text(await data_tools.wpilog_scan())
     assert default["battery"]["brownout_v"] == 6.0 and default["battery"]["brownout_basis"].startswith("default")
     assert not any(f.startswith("high: battery fell") for f in default["flags"]) and any(f.startswith("med: battery fell to 6.2 V") for f in default["flags"])
+
+
+async def test_the_messages_block_says_what_it_searched(log_dir):
+    # "0 errors" over a log with no console text must show that only a chooser string was searched
+    w = LogWriter()
+    chooser = w.start("NT:/SmartDashboard/Auto Chooser/selected", "string", "", BASE)
+    w.append(chooser, "Do Nothing", at(1))
+    w.save(log_dir / "quiet.wpilog")
+    await file_tools.wpilog_open("quiet.wpilog")
+    out = text(await data_tools.wpilog_scan())
+    assert out["messages"]["errors"] == 0 and out["messages"]["lines"] == 1
+    assert out["messages"]["searched"] == ["/SmartDashboard/Auto Chooser/selected"]
+    assert "swerve_logged" not in out

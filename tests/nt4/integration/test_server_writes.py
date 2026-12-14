@@ -369,3 +369,70 @@ async def test_bad_timestamps_are_rejected(client, nt_server, args, message):
         del call["value"]
     with pytest.raises(ToolError, match=message):
         await client.call_tool("nt4_set_value", call)
+
+
+async def _follow_goal(nt_server, goal_name, seconds):
+    """A tiny robot loop at 50 Hz: take the goal, publish it as the setpoint, move the position part of the way to it."""
+    options = ntcore.PubSubOptions(sendAll=True)
+    goal = nt_server.getTopic(goal_name).genericSubscribe(options)
+    setpoint = nt_server.getTopic("/Test/Arm/Setpoint").genericPublish("double", options)
+    position = nt_server.getTopic("/Test/Arm/Position").genericPublish("double", options)
+    here = 0.0
+    for _ in range(round(seconds * 50)):
+        target = goal.get().value() if goal.get().isValid() else 0.0
+        here += 0.15 * (target - here)
+        setpoint.set(ntcore.Value.makeDouble(target))
+        position.set(ntcore.Value.makeDouble(here))
+        nt_server.flush()
+        await asyncio.sleep(0.02)
+
+
+async def test_nt4_step_changes_the_goal_and_measures_the_response(client, nt_server):
+    seed = nt_server.getTopic("/Test/Arm/Goal").genericPublish("double")
+    seed.set(ntcore.Value.makeDouble(0.0))
+    nt_server.flush()
+    loop = asyncio.create_task(_follow_goal(nt_server, "/Test/Arm/Goal", 4.0))
+    await wait_for_client_sync(nt_server)
+    await asyncio.sleep(0.3)
+    out = j(await client.call_tool("nt4_step", {"topic": "/Test/Arm/Goal", "value": 10, "measurement": "/Test/Arm/Position",
+                                                "setpoint": "/Test/Arm/Setpoint", "duration_s": 2}))
+    loop.cancel()
+    step = out["step"]
+    # loose bounds: a 50 Hz asyncio loop runs nearer 32 Hz on Windows' timer, and slower under -n
+    assert out["before"]["setpoint"] == 0.0 and step["to"] == 10.0 and 0 <= step["delay_s"] < 0.5
+    assert 0.1 < step["rise_s"] < 1.2 and step["overshoot_pct"] == 0.0 and abs(step["final_error"]) < 0.1
+    assert j(await client.call_tool("nt4_release_publisher", {"topic": "/Test/Arm/Goal"}))["released"] is True
+
+
+async def test_nt4_step_refuses_a_topic_outside_the_prefixes_before_recording(client, nt_server):
+    keep = [publish(nt_server, name, "double", ntcore.Value.makeDouble(0.0)) for name in ("/Elsewhere/Goal", "/Test/Arm/Position")]
+    nt_server.flush()
+    await wait_for_client_sync(nt_server)
+    started = asyncio.get_running_loop().time()
+    with pytest.raises(ToolError, match="outside the writable prefixes"):
+        await client.call_tool("nt4_step", {"topic": "/Elsewhere/Goal", "value": 1, "measurement": "/Test/Arm/Position", "duration_s": 5})
+    assert asyncio.get_running_loop().time() - started < 2 and keep  # refused at once, not after the 5 s recording
+
+
+async def _robot_tunable(nt_server):
+    """The robot's own tunable entry, which keeps the topic alive when our client leaves, and a subscriber to read it."""
+    robot = nt_server.getTopic("/Test/Gain").genericPublish("double")
+    robot.setDefault(ntcore.Value.makeDouble(0.0))
+    await wait_for_client_sync(nt_server)
+    return robot, nt_server.getTopic("/Test/Gain").genericSubscribe()
+
+
+async def test_a_value_set_just_before_a_disconnect_still_reaches_the_server(client, nt_server):
+    # seen on a physics simulation: set, then disconnect at once, and the robot never got the value
+    robot, sub = await _robot_tunable(nt_server)
+    await client.call_tool("nt4_set_value", {"topic": "/Test/Gain", "value": 0.5, "type_str": "double"})
+    await client.call_tool("nt4_connection", {"action": "disconnect"})
+    assert await wait_until(lambda: sub.get().isValid() and sub.get().value() == 0.5) and robot
+
+
+async def test_a_value_set_just_before_a_release_and_disconnect_still_reaches_the_server(client, nt_server):
+    robot, sub = await _robot_tunable(nt_server)
+    await client.call_tool("nt4_set_value", {"topic": "/Test/Gain", "value": 0.7, "type_str": "double"})
+    await client.call_tool("nt4_release_publisher", {"topic": "/Test/Gain"})
+    await client.call_tool("nt4_connection", {"action": "disconnect"})
+    assert await wait_until(lambda: sub.get().isValid() and sub.get().value() == 0.7) and robot
