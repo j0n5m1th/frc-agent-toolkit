@@ -61,19 +61,32 @@ def test_the_control_word_is_read_from_the_checked_address_not_the_name(monkeypa
 
 # ---- folder names ----
 
-@pytest.mark.parametrize(("host", "folder"), [("fe80::1%usb0", "fe80_1_usb0"), ("[fe80::1]", "_fe80_1_"), ("10.0.0.2", "10.0.0.2"),
-                                              ("robot.local", "robot.local"), ("..", "host"), ("a/b\\c", "a_b_c"), ("host.", "host")])
-def test_a_host_becomes_a_folder_name_valid_everywhere(host, folder):
+@pytest.mark.parametrize(("host", "folder"), [("10.0.0.2", "10.0.0.2"), ("robot.local", "robot.local")])
+def test_a_plain_host_keeps_its_folder_name(host, folder):
     assert config.safe_dirname(host) == folder
+
+
+@pytest.mark.parametrize("host", ["fe80::1%usb0", "[fe80::1]", "..", "a/b\\c", "host.", "con", "a:b", "a_b"])
+def test_a_host_becomes_a_folder_name_valid_everywhere(host):
+    folder = config.safe_dirname(host)
+    assert folder == config.safe_dirname(host)
+    assert folder not in {".", ".."} and all(c.isalnum() or c in "._-" for c in folder)
+    assert folder.split(".", 1)[0].lower() not in {"con", "prn", "aux", "nul"}
+
+
+def test_hosts_that_sanitise_alike_get_different_folders():
+    assert config.safe_dirname("a:b") != config.safe_dirname("a_b")
+    assert config.safe_dirname("con") != "con"
 
 
 def test_downloads_and_bundles_for_an_ipv6_host_use_a_safe_folder(tmp_path):
     session = FakeSession({"a.wpilog": b"x" * 5})
     entries = logs.list_entries(session)
+    folder = config.safe_dirname("fe80::1%usb0")
     saved = logs.download(session, "fe80::1%usb0", entries, paths=["a.wpilog"], newest=None, kind=None)
-    assert saved[0]["saved"] == str(tmp_path / "downloads" / "fe80_1_usb0" / "a.wpilog")
+    assert saved[0]["saved"] == str(tmp_path / "downloads" / folder / "a.wpilog")
     name = bundle.bundle_name("fe80::1%usb0")
-    assert ":" not in name and "%" not in name and name.startswith("support-bundle-fe80_1_usb0-")
+    assert ":" not in name and "%" not in name and name.startswith(f"support-bundle-{folder}-")
 
 
 # ---- one download budget for the whole request ----
@@ -170,6 +183,21 @@ def test_get_refuses_a_file_over_the_limit_before_writing(tmp_path):
     with pytest.raises(SystemcoreError, match="download limit"):
         _session(_Sftp(b"x" * 10)).get("/r", tmp_path / "f.wpilog", max_bytes=9)
     assert list(tmp_path.iterdir()) == []
+
+
+def test_a_full_size_leftover_part_is_not_trusted_as_complete(tmp_path):
+    data = b"abcdefghij"
+    remote = _Sftp(data)
+    (tmp_path / "f.wpilog.part").write_bytes(b"XXXXXXXXXX")  # same length, wrong bytes, leftover from a crash after the sidecar
+    (tmp_path / "f.wpilog.part.meta").write_text('{"size": 10, "mtime": 100.0}', encoding="utf-8")
+    _session(remote).get("/r", tmp_path / "f.wpilog")
+    assert remote.seeks == [] and (tmp_path / "f.wpilog").read_bytes() == data
+
+
+def test_a_remote_file_that_ends_early_is_reported_as_shrunk(tmp_path):
+    with pytest.raises(SystemcoreError, match="ended after 4 of 10 bytes"):
+        _session(_Sftp(b"abcd", size=10)).get("/r", tmp_path / "f.wpilog")
+    assert not (tmp_path / "f.wpilog").exists()
 
 
 def test_get_refuses_when_the_disk_has_no_room(tmp_path, monkeypatch):

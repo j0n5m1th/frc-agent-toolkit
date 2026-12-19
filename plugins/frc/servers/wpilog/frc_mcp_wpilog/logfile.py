@@ -367,7 +367,7 @@ class LogFile:
         if self._data is not None:
             return bytes(self._data[len(self._data) - count:])
         with self.path.open("rb") as f:
-            f.seek(self._data_bytes - count)
+            f.seek(max(0, self._data_bytes - count))
             return f.read(count)
 
     def _keep_schema(self, raw_name: str, rec: DataLogRecord) -> None:

@@ -128,8 +128,9 @@ class Session:
         """Copy one file; the finished file replaces `local`. Returns the bytes in the file.
 
         Exactly the size seen at the start is read, so a file that grows meanwhile is not over-read. A partial `.part` copy is resumed only
-        when a sidecar (`.part.meta`) shows the remote file has the same size and date as when the copy began; otherwise it starts over.
-        Refused, before anything is written, when the file is over `max_bytes` or the disk has no room for the rest of it.
+        when it is shorter than the remote file and a sidecar (`.part.meta`) shows the remote file has the same size and date as when the
+        copy began; otherwise it starts over. Refused, before anything is written, when the file is over `max_bytes` or the disk has no
+        room for the rest of it.
         """
         remote_stat = self.sftp.stat(remote)
         size = remote_stat.st_size or 0
@@ -140,18 +141,26 @@ class Session:
         meta = part.with_suffix(part.suffix + ".meta")
         stamp = {"size": size, "mtime": remote_stat.st_mtime}
         have = part.stat().st_size if part.exists() else 0
-        if have > size or not _same_remote(meta, stamp):
+        # A full-size `.part` is not trusted: the sidecar is written before the copy, so a crash can leave a leftover
+        # file whose size happens to match. Resume only a strictly shorter partial copy of the same remote file.
+        if have >= size or not _same_remote(meta, stamp):
             have = 0
         free = shutil.disk_usage(local.parent).free
         if size - have > free:
             raise SystemcoreError(f"Not enough disk space in {local.parent} for {remote} ({size - have} bytes needed, {free} free).")
+        if have == 0:
+            part.write_bytes(b"")  # drop a leftover full-size copy before the sidecar claims this remote file
         write_atomic(meta, json.dumps(stamp))
         with self.sftp.open(remote, "rb") as source, part.open("r+b" if have else "wb") as out:
             if have:
                 source.seek(have)
                 out.seek(have)
             left = size - have
-            while left > 0 and (chunk := source.read(min(CHUNK, left))):
+            while left > 0:
+                chunk = source.read(min(CHUNK, left))
+                if not chunk:
+                    copied = size - left
+                    raise SystemcoreError(f"{remote} ended after {copied} of {size} bytes (the file shrank or was rotated while copying; try again).")
                 out.write(chunk)
                 left -= len(chunk)
             out.truncate()

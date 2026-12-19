@@ -142,7 +142,10 @@ def resolve_log(name: str) -> Path:
         raise WPILogError(f"{name!r} leads to {unique[0].name}, which is not a log file.")
     check_size(unique[0], max_log_bytes(), "WPILOG_MAX_MB", WPILogError, "open this log")
     if dslog.is_ds(unique[0]):  # a session is opened as `.dslog` + `.dsevents` together, so the limit is on both
-        total = sum(p.stat().st_size for p in dslog.pair(unique[0]) if p is not None)
+        try:
+            total = sum(p.stat().st_size for p in dslog.pair(unique[0]) if p is not None)
+        except OSError as e:
+            raise WPILogError(f"Cannot read {unique[0].name} and its partner file: {e}.") from e
         if total > max_log_bytes():
             raise WPILogError(f"{unique[0].name} and its partner file are {total / 2**20:.0f} MB together, over the WPILOG_MAX_MB limit; raise it to open this log.")
     return unique[0]

@@ -8,6 +8,7 @@ returned by a tool and never asked for in chat.
 
 import contextlib
 import functools
+import hashlib
 import re
 from pathlib import Path
 
@@ -109,9 +110,17 @@ def download_dir() -> Path:
     return Path(raw).expanduser() if raw else state_dir() / "downloads"
 
 
+_WINDOWS_RESERVED = frozenset({"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))})
+
+
 def safe_dirname(name: str) -> str:
     """`name` (a host such as fe80::1%usb0 or [fe80::1]) as one folder or file name that is valid on Windows, Linux and macOS."""
-    return re.sub(r"[^A-Za-z0-9._-]+", "_", name).rstrip(".") or "host"
+    cleaned = re.sub(r"[^A-Za-z0-9._-]+", "_", name).rstrip(".") or "host"
+    if cleaned.split(".", 1)[0].lower() in _WINDOWS_RESERVED:
+        cleaned = f"_{cleaned}"
+    if cleaned != name:  # two hosts that sanitise alike must not share a folder or bundle name
+        cleaned = f"{cleaned}_{hashlib.sha256(name.encode()).hexdigest()[:8]}"
+    return cleaned
 
 
 def allow_any_host() -> bool:

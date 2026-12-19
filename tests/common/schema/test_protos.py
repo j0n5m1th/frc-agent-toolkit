@@ -94,7 +94,7 @@ def test_add_while_other_threads_decode_never_raises():
     files = [geometry_file(), robot_file()]
     r = registry(*files)
     cls, msg = encode(files, "wpi.proto.ProtobufTranslation2d", x=1.0)
-    data, errors, stop = msg.SerializeToString(), [], threading.Event()
+    data, errors, decoded, stop = msg.SerializeToString(), [], [], threading.Event()
 
     def adder():
         try:
@@ -107,7 +107,7 @@ def test_add_while_other_threads_decode_never_raises():
     def reader():
         try:
             for _ in range(200):
-                r.decode("proto:wpi.proto.ProtobufTranslation2d", data)
+                decoded.append(r.decode("proto:wpi.proto.ProtobufTranslation2d", data))
                 r.entries()
         except Exception as e:  # noqa: BLE001
             errors.append(e)
@@ -122,3 +122,4 @@ def test_add_while_other_threads_decode_never_raises():
     stop.set()
     writer.join()
     assert errors == []
+    assert decoded and all(item is not None and item.get("x") == 1.0 for item in decoded)

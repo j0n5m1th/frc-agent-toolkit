@@ -9,6 +9,7 @@ source subpackage has a folder of the same name (`access/`, `capture/`, `tools/`
 """
 
 import gc
+import logging
 
 import ntcore
 import pytest
@@ -19,6 +20,7 @@ from frc_mcp_nt4.session import session
 from frc_mcp_nt4.spec import SPEC
 
 mcp, _ = SPEC.load()
+_log = logging.getLogger(__name__)
 
 
 @pytest.fixture
@@ -44,8 +46,11 @@ def nt_server(tmp_path):
     # A publisher a test left in a reference cycle must go while its instance still exists, and the listener stops
     # before the instance does. CI on Windows once aborted natively inside destroy() (once in about 3,100 tests; 300
     # create/destroy rounds did not repeat it locally), so teardown is as gentle as ntcore allows.
-    gc.collect()
-    srv.stopServer()
+    try:
+        gc.collect()
+        srv.stopServer()
+    except Exception:
+        _log.exception("nt_server teardown mitigation failed")
     ntcore.NetworkTableInstance.destroy(srv)
 
 

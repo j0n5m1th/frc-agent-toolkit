@@ -88,7 +88,14 @@ async def _read_group(base: str, wait_s: float, fields: list[str] | None, includ
 
 async def _read_groups(bases: list[str], wait_s: float, fields: list[str] | None, include_age: bool) -> dict[str, Any]:
     """Every base's group, read at the same time so the call waits `wait_s` once, not once per base."""
-    groups_read = await asyncio.gather(*(_read_group(base, wait_s, fields, include_age) for base in bases))
+    tasks = [asyncio.create_task(_read_group(base, wait_s, fields, include_age)) for base in bases]
+    try:
+        groups_read = await asyncio.gather(*tasks)
+    except BaseException:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)  # wait until cancelled reads drop their subscriptions
+        raise
     return dict(zip(bases, groups_read, strict=True))
 
 
