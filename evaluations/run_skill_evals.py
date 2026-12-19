@@ -231,11 +231,12 @@ async def run_one(scenario: Scenario, project: Path, plugin: Path, args: argpars
     configure(plugin, project, scenario.writes)
     tidy_logs(project)
     driving: Sim | None = None
-    if scenario.setup == "driving":
-        driving = await Sim(project).__aenter__()
-        await driving.set({**GOOD_GAINS, "Demo/Script": 1.0, "Demo/Faults": 1.0})
-        await tool(driving.nt, "nt4_connection", {"action": "disconnect"})  # its values stay; the model connects on its own
     try:
+        if scenario.setup == "driving":
+            driving = Sim(project)
+            await driving.__aenter__()
+            await driving.set({**GOOD_GAINS, "Demo/Script": 1.0, "Demo/Faults": 1.0})
+            await tool(driving.nt, "nt4_connection", {"action": "disconnect"})  # its values stay; the model connects on its own
         trace = await asyncio.to_thread(run_claude, scenario, project, plugin, args.model, args.budget)
     finally:
         if driving is not None:
