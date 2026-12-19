@@ -23,4 +23,4 @@ def test_which_addresses_are_robot_network_ones(address, expected):
 
 def test_a_text_that_is_not_an_address_raises():
     with pytest.raises(ValueError):
-        is_robot_address("roborio.local")
+        is_robot_address("robot.local")

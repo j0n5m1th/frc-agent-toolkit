@@ -1,31 +1,32 @@
-package frc.robot;
+package first.robot;
 
-import edu.wpi.first.math.MathUtil;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.kinematics.SwerveModuleState;
-import edu.wpi.first.networktables.StructArrayPublisher;
-import edu.wpi.first.networktables.StructPublisher;
-import edu.wpi.first.wpilibj.DataLogManager;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.Timer;
-import edu.wpi.first.wpilibj.smartdashboard.SendableChooser;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
-import edu.wpi.first.math.controller.ArmFeedforward;
-import edu.wpi.first.math.controller.PIDController;
-import edu.wpi.first.math.controller.SimpleMotorFeedforward;
-import edu.wpi.first.math.system.plant.DCMotor;
-import edu.wpi.first.math.system.plant.LinearSystemId;
-import edu.wpi.first.networktables.DoubleEntry;
-import edu.wpi.first.networktables.DoublePublisher;
-import edu.wpi.first.networktables.NetworkTableInstance;
-import edu.wpi.first.wpilibj.RobotController;
-import edu.wpi.first.wpilibj.TimedRobot;
-import edu.wpi.first.wpilibj.simulation.BatterySim;
-import edu.wpi.first.wpilibj.simulation.DriverStationSim;
-import edu.wpi.first.wpilibj.simulation.FlywheelSim;
-import edu.wpi.first.wpilibj.simulation.RoboRioSim;
-import edu.wpi.first.wpilibj.simulation.SingleJointedArmSim;
+import org.wpilib.driverstation.DriverStation;
+import org.wpilib.driverstation.DriverStationErrors;
+import org.wpilib.framework.TimedRobot;
+import org.wpilib.math.controller.ArmFeedforward;
+import org.wpilib.math.controller.PIDController;
+import org.wpilib.math.controller.SimpleMotorFeedforward;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.kinematics.SwerveModuleVelocity;
+import org.wpilib.math.system.DCMotor;
+import org.wpilib.math.system.Models;
+import org.wpilib.math.util.MathUtil;
+import org.wpilib.networktables.DoubleEntry;
+import org.wpilib.networktables.DoublePublisher;
+import org.wpilib.networktables.NetworkTableInstance;
+import org.wpilib.networktables.StructArrayPublisher;
+import org.wpilib.networktables.StructPublisher;
+import org.wpilib.simulation.BatterySim;
+import org.wpilib.simulation.DriverStationSim;
+import org.wpilib.simulation.FlywheelSim;
+import org.wpilib.simulation.RoboRioSim;
+import org.wpilib.simulation.SingleJointedArmSim;
+import org.wpilib.system.DataLogManager;
+import org.wpilib.system.RobotController;
+import org.wpilib.system.Timer;
+import org.wpilib.tunable.Selectable;
+import org.wpilib.tunable.TunableRegistry;
 
 /**
  * The robot the skill evaluations drive (evaluations/run_skill_evals.py). It is a simulation test bench, not robot code: nothing
@@ -82,15 +83,15 @@ public class Robot extends TimedRobot {
   // Demo script and injected faults, for exercising the analysis tools.
   private final DoubleEntry script = tunable("Demo/Script", 0.0);
   private final DoubleEntry faults = tunable("Demo/Faults", 0.0);
-  private final StructArrayPublisher<SwerveModuleState> moduleStates =
-      nt.getStructArrayTopic("/DriveState/ModuleStates", SwerveModuleState.struct).publish();
-  private final StructArrayPublisher<SwerveModuleState> moduleTargets =
-      nt.getStructArrayTopic("/DriveState/ModuleTargets", SwerveModuleState.struct).publish();
+  private final StructArrayPublisher<SwerveModuleVelocity> moduleStates =
+      nt.getStructArrayTopic("/DriveState/ModuleStates", SwerveModuleVelocity.struct).publish();
+  private final StructArrayPublisher<SwerveModuleVelocity> moduleTargets =
+      nt.getStructArrayTopic("/DriveState/ModuleTargets", SwerveModuleVelocity.struct).publish();
   private final StructPublisher<Pose2d> pose = nt.getStructTopic("/DriveState/Pose", Pose2d.struct).publish();
   private final double[] modSpeed = new double[4];
   private final double[] modAngle = new double[4];
   private double poseX, poseY, heading;
-  private final SendableChooser<String> autoChooser = new SendableChooser<>();
+  private final Selectable<String> autoChooser = new Selectable<>();
   private final Timer scriptTimer = new Timer();
   private boolean reported;
 
@@ -111,20 +112,19 @@ public class Robot extends TimedRobot {
           0.0);
   private final FlywheelSim shSim =
       new FlywheelSim(
-          LinearSystemId.createFlywheelSystem(DCMotor.getKrakenX60(1), 0.004, 1.0),
+          Models.flywheelFromPhysicalConstants(DCMotor.getKrakenX60(1), 0.004, 1.0),
           DCMotor.getKrakenX60(1));
 
   private double armOut;
   private double shOut;
 
-  @Override
-  public void robotInit() {
+  public Robot() {
     DataLogManager.start();
     DriverStation.startDataLog(DataLogManager.getLog());
-    autoChooser.setDefaultOption("Do Nothing", "none");
-    autoChooser.addOption("Two Piece", "two");
-    autoChooser.addOption("Taxi", "taxi");
-    SmartDashboard.putData("Auto Chooser", autoChooser);
+    autoChooser.addDefault("Do Nothing", "none");
+    autoChooser.add("Two Piece", "two");
+    autoChooser.add("Taxi", "taxi");
+    TunableRegistry.publish("/SmartDashboard/Auto Chooser", autoChooser);
     scriptTimer.start();
   }
 
@@ -135,15 +135,15 @@ public class Robot extends TimedRobot {
     shGoal.set(((int) (t / 5)) % 2 == 0 ? 0.0 : 3000.0);
     double speed = 3.0 * Math.sin(t * 0.8);
     double angle = Math.toDegrees(t * 0.5) % 360 - 180;
-    SwerveModuleState[] targets = new SwerveModuleState[4];
-    SwerveModuleState[] measured = new SwerveModuleState[4];
+    SwerveModuleVelocity[] targets = new SwerveModuleVelocity[4];
+    SwerveModuleVelocity[] measured = new SwerveModuleVelocity[4];
     for (int i = 0; i < 4; i++) {
       double lag = (bad && i == 2) ? 0.04 : 0.3;
       double gain = (bad && i == 2) ? 0.7 : 1.0;
       modSpeed[i] += lag * (speed * gain - modSpeed[i]);
       modAngle[i] += lag * MathUtil.inputModulus(angle - modAngle[i], -180, 180);
-      targets[i] = new SwerveModuleState(speed, Rotation2d.fromDegrees(angle));
-      measured[i] = new SwerveModuleState(modSpeed[i], Rotation2d.fromDegrees(modAngle[i]));
+      targets[i] = new SwerveModuleVelocity(speed, Rotation2d.fromDegrees(angle));
+      measured[i] = new SwerveModuleVelocity(modSpeed[i], Rotation2d.fromDegrees(modAngle[i]));
     }
     moduleTargets.set(targets);
     moduleStates.set(measured);
@@ -161,7 +161,7 @@ public class Robot extends TimedRobot {
         }
       }
       if (t > 8 && !reported) {
-        DriverStation.reportError("Shooter motor fault: overcurrent on CAN ID 14", false);
+        DriverStationErrors.reportError("Shooter motor fault: overcurrent on CAN ID 14", false);
         DataLogManager.log("Error: Shooter motor fault: overcurrent on CAN ID 14");
         reported = true;
       }
@@ -173,29 +173,29 @@ public class Robot extends TimedRobot {
     if (isEnabled() && script.get() > 0.5) {
       runScript();
     }
-    double posDeg = Math.toDegrees(armSim.getAngleRads());
+    double posDeg = Math.toDegrees(armSim.getAngle());
     double goal = armGoal.get();
     armPid.setPID(armKP.get(), armKI.get(), armKD.get());
     shPid.setP(shKP.get());
-    double rpm = shSim.getAngularVelocityRPM();
+    double rpm = shSim.getAngularVelocity() * 60.0 / (2 * Math.PI);
     double shGoalRpm = shGoal.get();
     if (isEnabled()) {
       double ff = new ArmFeedforward(0, armKG.get(), 0).calculate(Math.toRadians(posDeg), 0);
-      armOut = MathUtil.clamp(armPid.calculate(posDeg, goal) + ff, -12, 12);
+      armOut = Math.clamp(armPid.calculate(posDeg, goal) + ff, -12.0, 12.0);
       double shFf = new SimpleMotorFeedforward(shKS.get(), shKV.get()).calculate(shGoalRpm);
-      shOut = MathUtil.clamp(shPid.calculate(rpm, shGoalRpm) + shFf, -12, 12);
+      shOut = Math.clamp(shPid.calculate(rpm, shGoalRpm) + shFf, -12.0, 12.0);
     } else {
       armOut = 0;
       shOut = 0;
     }
     armSetpoint.set(goal);
     armPos.set(posDeg);
-    armVel.set(Math.toDegrees(armSim.getVelocityRadPerSec()));
-    armAmps.set(Math.abs(armSim.getCurrentDrawAmps()));
+    armVel.set(Math.toDegrees(armSim.getVelocity()));
+    armAmps.set(Math.abs(armSim.getCurrentDraw()));
     armVolts.set(armOut);
     shSetpoint.set(shGoalRpm);
     shVel.set(rpm);
-    shAmps.set(Math.abs(shSim.getCurrentDrawAmps()));
+    shAmps.set(Math.abs(shSim.getCurrentDraw()));
     shVolts.set(shOut);
     battery.set(RobotController.getBatteryVoltage());
   }
@@ -216,7 +216,6 @@ public class Robot extends TimedRobot {
     armSim.update(0.02);
     shSim.update(0.02);
     RoboRioSim.setVInVoltage(
-        BatterySim.calculateDefaultBatteryLoadedVoltage(
-            armSim.getCurrentDrawAmps(), shSim.getCurrentDrawAmps()));
+        BatterySim.calculateDefaultBatteryLoadedVoltage(armSim.getCurrentDraw(), shSim.getCurrentDraw()));
   }
 }

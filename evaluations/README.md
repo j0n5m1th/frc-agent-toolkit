@@ -28,7 +28,7 @@ Stop your simulation when you are done. The questions cover the type string of a
 
 ## Skill evaluation (whole plugin, physics simulation)
 
-The sections below test one server with exact answers. `run_skill_evals.py` tests what a student actually gets: the whole plugin in a headless Claude Code session, with a question asked in plain words. Claude picks the skill and the tools itself. The robot is `sim_robot/`, a WPILib 2026 physics simulation (an arm and a shooter flywheel with poor starting gains, CTRE-named swerve arrays, an auto chooser). It can run a routine with known faults: swerve module 2 lags, a slow loop every 10 s, an error message.
+The sections below test one server with exact answers. `run_skill_evals.py` tests what a student actually gets: the whole plugin in a headless Claude Code session, with a question asked in plain words. Claude picks the skill and the tools itself. The robot is `sim_robot/`, a WPILib 2027 physics simulation (an arm and a shooter flywheel with poor starting gains, CTRE-named swerve arrays, an auto chooser). It can run a routine with known faults: swerve module 2 lags, a slow loop every 10 s, an error message.
 
 Each scenario is graded on what happened, not on wording:
 
@@ -38,18 +38,18 @@ Each scenario is graded on what happened, not on wording:
 - every log closed means none still open at the end (`wpilog_close` closes one and lists the rest), not just one close;
 - for tuning, whether the gains it chose work. The script puts them into a fresh simulation and steps the mechanism itself: overshoot at most 10%, rise at most 1.5 s, and a small final error.
 
-It needs a WPILib 2026 install, the Claude Code CLI logged in (`claude`, then `/login`), and the Gradle wrapper of any 2026 robot project (VS Code's "Create a new project" makes one). Stop your own simulation first.
+It needs a WPILib 2027 install, the Claude Code CLI logged in (`claude`, then `/login`), and the Gradle wrapper of any 2027 robot project (VS Code's "Create a new project" makes one). Stop your own simulation first.
 
 ```powershell
-uv run --project plugins/frc python evaluations/run_skill_evals.py --gradle-from C:\path\to\any\2026\project
-uv run --project plugins/frc python evaluations/run_skill_evals.py --gradle-from C:\path\to\any\2026\project --only tune_arm triage --repeat 3
+uv run --project plugins/frc python evaluations/run_skill_evals.py --gradle-from C:\path\to\any\2027\project
+uv run --project plugins/frc python evaluations/run_skill_evals.py --gradle-from C:\path\to\any\2027\project --only tune_arm triage --repeat 3
 ```
 
 Each run is a real model session and costs money (about $0.10-0.50; `--budget` caps one run). The report goes to `evaluations/last_skill_eval.md` and `.json`, and the work files to `evaluations/.skill_eval_work/` (both git-ignored). The plugin copy it uses has no PreToolUse hook: headless, nobody can answer the hook's question, so every write would be refused. Models vary from run to run, so use `--repeat` before trusting a pass or a failure. A run stopped by an account or service limit (for example Claude Code's five-hour limit) or an expired login is not graded: the evaluation stops and says so.
 
 Each run loads only this plugin and Claude Code's own skills (`--setting-sources project`), as on a student's fresh install. Without that it also loads every plugin you have installed: on one machine that was 195 skills, two of them also named "triage", and the result measured that machine. `--user-setup` loads your own plugins and settings, as a check of the skills in a crowded setup.
 
-**Results (2026-12-14, three runs of each scenario, about $4.50):** 20/24. Both tuning scenarios 3/3, and the gains they chose passed the evaluation's own steps on the simulation every time. Swerve, pre-match, project review and start-here 3/3. Triage 0/3 and compare 2/3: in each failure the model answered well but never loaded the skill, so it skipped the skill's report and left the logs open. Their descriptions and the log server's instructions were changed after this. Rerun (2026-12-18, three runs each, about $1.50): compare 3/3, triage 1/3. Those runs loaded every plugin installed on the machine running them; runs now load this plugin alone (above). The bad log was also missing two of its three faults (the error and the overruns), and the triage check passed runs that never found module 2. After fixing both and having the triage skill run the checks the scan points to (2026-12-18): triage 12/12, compare 5/5. With `--user-setup` triage was 1/3: in the other two runs the model loaded no skill. The first full run had also found a bug the grader caught: the evaluation's own writes were lost before a disconnect (fixed in the NT4 server).
+**Results (2026-12-14, three runs of each scenario, about $4.50):** 20/24. Both tuning scenarios 3/3, and the gains they chose passed the evaluation's own steps on the simulation every time. Swerve, pre-match, project review and start-here 3/3. Triage 0/3 and compare 2/3: in each failure the model answered well but never loaded the skill, so it skipped the skill's report and left the logs open. Their descriptions and the log server's instructions were changed after this. Rerun (2026-12-18, three runs each, about $1.50): compare 3/3, triage 1/3. Those runs loaded every plugin installed on the machine running them; runs now load this plugin alone (above). The bad log was also missing two of its three faults (the error and the overruns), and the triage check passed runs that never found module 2. After fixing both and having the triage skill run the checks the scan points to (2026-12-18): triage 12/12, compare 5/5. With `--user-setup` triage was 1/3: in the other two runs the model loaded no skill. Moved to a WPILib 2027 (alpha-8) robot (2026-12-18): one full run 8/8, then triage 3/3. The first full run had also found a bug the grader caught: the evaluation's own writes were lost before a disconnect (fixed in the NT4 server).
 
 ## Workflow evaluation (fake robot, writes allowed)
 

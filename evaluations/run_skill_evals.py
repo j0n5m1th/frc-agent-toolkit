@@ -2,10 +2,10 @@
 
 Each scenario (see `skill_eval_core.SCENARIOS`) asks a question the way a student would and grades what happened: the skill it picked,
 the tools it called, its cleanup, what its answer names, and for tuning, whether the gains it chose work when this script tries them on
-the simulation itself. Needs a WPILib 2026 install (its JDK), the Claude Code CLI logged in, and the Gradle wrapper of any 2026 robot
+the simulation itself. Needs a WPILib 2027 install (its JDK), the Claude Code CLI logged in, and the Gradle wrapper of any 2027 robot
 project (VS Code's "Create a new project" makes one):
 
-    uv run --project plugins/frc python evaluations/run_skill_evals.py --gradle-from C:/path/to/any/2026/project
+    uv run --project plugins/frc python evaluations/run_skill_evals.py --gradle-from C:/path/to/any/2027/project
     uv run --project plugins/frc python evaluations/run_skill_evals.py --gradle-from ... --only tune_arm triage --repeat 3
 
 Each run is a real model session and costs money (about $0.10-0.50 each; `--budget` caps one run). The robot in `evaluations/sim_robot`
@@ -166,6 +166,11 @@ def configure(plugin: Path, project: Path, writes: bool) -> None:
     write_atomic(plugin / ".mcp.json", json.dumps({"mcpServers": servers}, indent=2) + "\n")
 
 
+def robot_logs(folder: Path) -> list[Path]:
+    """The logs DataLogManager wrote: WPILIB_<time>.wpilog from 2027 (FRC_<time>.wpilog before)."""
+    return [*folder.glob("WPILIB_*.wpilog"), *folder.glob("FRC_*.wpilog")]
+
+
 async def record_logs(project: Path) -> None:
     """logs/good.wpilog (good gains, no faults) and logs/bad.wpilog (faults on, arm kP 0.6), recorded from the robot's own DataLogManager."""
     logs = project / "logs"
@@ -174,14 +179,14 @@ async def record_logs(project: Path) -> None:
         async with Sim(project) as sim:
             await sim.set({**GOOD_GAINS, **extra, "Demo/Script": 1.0})
             await asyncio.sleep(LOG_SECONDS)
-        newest = max(logs.glob("FRC_*.wpilog"), key=lambda p: p.stat().st_mtime)
+        newest = max(robot_logs(logs), key=lambda p: p.stat().st_mtime)
         newest.rename(logs / f"{name}.wpilog")
         wait_port_free()
 
 
 def tidy_logs(project: Path) -> None:
     """Keep only good.wpilog and bad.wpilog, so 'the newest log' means bad.wpilog in every scenario."""
-    for extra in (project / "logs").glob("FRC_*.wpilog"):
+    for extra in robot_logs(project / "logs"):
         extra.unlink(missing_ok=True)
     bad = project / "logs" / "bad.wpilog"
     if bad.exists():
@@ -266,7 +271,7 @@ async def run_one(scenario: Scenario, project: Path, plugin: Path, args: argpars
 
 async def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--gradle-from", type=Path, required=True, help="a WPILib 2026 robot project to copy the Gradle wrapper from")
+    parser.add_argument("--gradle-from", type=Path, required=True, help="a WPILib 2027 robot project to copy the Gradle wrapper from")
     parser.add_argument("--only", nargs="+", choices=[s.name for s in SCENARIOS], help="run only these scenarios")
     parser.add_argument("--repeat", type=int, default=1, help="runs of each scenario (models vary from run to run)")
     parser.add_argument("--model", help="the model for claude -p (default: the CLI's)")

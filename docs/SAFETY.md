@@ -14,7 +14,7 @@ Read this before turning on any switch.
 - **Device and robot text is data, not instructions.** It is shown to you, never obeyed.
 - **A changed setting needs a reconnect.** Servers read settings only when they start. After you change one in `/config`, reconnect that server in `/mcp`.
 - **Too-wide folders stop the list tools.** Open Claude Code in your home folder or a drive root and the tools that search folders say so instead of searching everything; open it in your robot project folder. A `*_DIR` setting naming either is refused the same way. `wpilog_list folder=` refuses them too.
-- **`nt4_connection` and `NT4_HOST` take robot-network addresses only.** Port 1740 is refused. So is any public IP address. A name that resolves to a public address is refused too. A name that does not resolve here (like `roborio-TEAM-frc.local`) is tried anyway. Use `127.0.0.1`, a `10.TE.AM.2` address or a `roborio-TEAM-frc.local` name.
+- **`nt4_connection` and `NT4_HOST` take robot-network addresses only.** Port 1740 is refused. So is any public IP address. A name that resolves to a public address is refused too. A name that does not resolve here (like `robot.local`) is tried anyway. Use `127.0.0.1`, a `10.TE.AM.2` address or a `robot.local` name.
 - **Errors are masked.** The assistant sees the text of our own errors, which say how to fix the problem. An error from the operating system (a locked or missing file, a timeout) shows only its kind and a short reason, never a file path. Any other error is hidden.
 - **Python environment.** The plugin keeps it in a `.venv` folder inside the plugin folder, so a plugin update builds it again (not yet moved to `CLAUDE_PLUGIN_DATA`). With `--plugin-dir`, it is inside the folder you point at.
 

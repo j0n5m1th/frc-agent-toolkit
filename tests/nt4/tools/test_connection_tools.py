@@ -155,7 +155,7 @@ async def test_port_1740_from_the_env_default_is_refused_too(fake, monkeypatch):
     assert fake.connects == []
 
 
-@pytest.mark.parametrize("host", ["127.0.0.1", "10.99.99.2", "172.30.0.1", "roborio-9999-frc.local", "localhost", "::1", "fe80::1"])
+@pytest.mark.parametrize("host", ["127.0.0.1", "10.99.99.2", "172.30.0.1", "robot.local", "localhost", "::1", "fe80::1"])
 async def test_the_usual_hosts_are_allowed(fake, host):
     await tc.nt4_connection(host=host)
     assert fake.connects[0][0] == host
