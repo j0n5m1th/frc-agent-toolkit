@@ -109,6 +109,7 @@ class Sim:
     def __init__(self, project: Path):
         self.sim = server("mcp-wpilib-sim", {"SIM_PROJECT_DIR": str(project)})
         self.nt = server("mcp-wpilib-nt4", {"NT4_HOST": "127.0.0.1", "NT4_ALLOW_WRITES": "1", "NT4_WRITE_PREFIXES": "/Tunables/"})
+        self._closed = False
 
     async def __aenter__(self) -> "Sim":
         await self.sim.__aenter__()
@@ -126,6 +127,9 @@ class Sim:
             await tool(self.nt, "nt4_set_value", {"topic": topic, "value": value})
 
     async def __aexit__(self, *exc: object) -> None:
+        if self._closed:
+            return
+        self._closed = True
         with contextlib.suppress(Exception):
             await tool(self.nt, "nt4_connection", {"action": "disconnect"})
         with contextlib.suppress(Exception):
