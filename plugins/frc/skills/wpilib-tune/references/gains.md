@@ -28,3 +28,12 @@ Units: here gains turn error into volts, as with WPILib's controllers feeding `s
 - Change one gain per trial, never more than 2x (from zero, use a starting value above).
 - Step both ways, and to different heights: an arm's gravity changes with angle.
 - Simulator gains are a starting point. A real mechanism has friction and backlash, so check them on the robot with small steps.
+
+## Measured feedforward (SysId)
+
+When the starting values above are not good enough, WPILib's SysId tool can measure kS, kV and kA. This comes from WPILib's documentation; it has not been tried with this plugin on a robot.
+
+1. The robot code needs a `SysIdRoutine` for the mechanism (`wpilib-project` can check). Without one, say so and stop; do not add it unasked.
+2. `wpilib_tool name=SysId` opens the tool (run `wpilib_run install_tools` first if it is missing). The user runs the four tests (quasistatic and dynamic, forward and backward) with the mechanism clear and someone ready to disable. You never enable or move it.
+3. The user opens the logged `.wpilog` in SysId, which computes the gains. A log can be read here with `wpilog_open`; look for topics that start with `sysid`.
+4. Put kS, kV and kA into the code, then go back to step 3 of the skill with kP.
