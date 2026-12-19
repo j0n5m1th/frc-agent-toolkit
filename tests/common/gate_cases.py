@@ -9,7 +9,7 @@ from frc_mcp_vscode.spec import SPEC as VSCODE
 
 # (spec, the environment that turns every gate on, the tools that gate hides, one gate's env name)
 CASES = {
-    "nt4": (NT4, {"NT4_ALLOW_WRITES": "1", "NT4_WRITE_PREFIXES": "/Test", "NT4_READ_ONLY": "0"}, {"nt4_set_value", "nt4_release_publisher"}, "NT4_ALLOW_WRITES"),
+    "nt4": (NT4, {"NT4_ALLOW_WRITES": "1", "NT4_WRITE_PREFIXES": "/Test", "NT4_READ_ONLY": "0"}, {"nt4_set_value", "nt4_release_publisher", "nt4_step"}, "NT4_ALLOW_WRITES"),
     "vscode": (VSCODE, {"VSCODE_ALLOW_DEPLOY": "1"}, {"wpilib_deploy"}, "VSCODE_ALLOW_DEPLOY"),
     "jfr": (JFR, {"JFR_ALLOW_RECORD": "1"}, {"jfr_record"}, "JFR_ALLOW_RECORD"),
     "ctre-tools": (CTRE_TOOLS, {"CTRE_ALLOW_INSTALL": "1"}, {"ctre_install"}, "CTRE_ALLOW_INSTALL"),

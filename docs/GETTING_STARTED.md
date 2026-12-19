@@ -42,7 +42,7 @@ It listens on port 5810 on your computer. The plugin's `nt4_host` setting is `12
 
 ## 4. Connect a real robot
 
-1. Open `/config` and set **NetworkTables host** (`nt4_host`) to the robot's address, then reconnect `nt4` in `/mcp`. Servers read settings only when they start. If a changed setting does not take effect, restart Claude Code. A roboRIO commonly uses `10.TE.AM.2`: team 1234 is `10.12.34.2`. Other setups: [WPILib's address guide](https://docs.wpilib.org/en/stable/docs/networking/networking-introduction/ip-configurations.html).
+1. Open `/config` and set **NetworkTables host** (`nt4_host`) to the robot's address, then reconnect `nt4` in `/mcp`. Servers read settings only when they start. If a changed setting does not take effect, restart Claude Code. A Systemcore commonly uses `10.TE.AM.2`: team 1234 is `10.12.34.2`. Other setups: [WPILib's address guide](https://docs.wpilib.org/en/stable/docs/networking/networking-introduction/ip-configurations.html).
 2. Leave **NetworkTables read-only** on. The assistant then cannot change anything on the robot.
 3. Check the connection without the assistant:
 

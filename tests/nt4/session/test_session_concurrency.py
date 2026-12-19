@@ -61,6 +61,9 @@ def delayed_backend(monkeypatch):
         def removeListener(self, handle):
             self.removed.append(handle)
 
+        def flush(self):  # disconnect sends what is queued before it destroys the instance
+            pass
+
         def isConnected(self):
             if self.destroyed:
                 raise RuntimeError("connection instance was destroyed while in use")

@@ -3,7 +3,7 @@ import pytest
 from frc_mcp_nt4.access.publishing import make_value
 from frc_mcp_wpilib.conditions import ConditionIndeterminate, holds, values_equal
 from frc_mcp_wpilib.errors import WPILibMCPError
-from frc_mcp_wpilib.values import to_bool
+from frc_mcp_wpilib.values import shape, to_bool
 
 
 @pytest.mark.parametrize(("value", "expected"), [
@@ -120,3 +120,10 @@ def test_unit_of_reads_a_declared_unit_only():
     assert unit_of({"unit": " deg "}) == "deg" and unit_of({"units": "m/s"}) == "m/s"
     assert unit_of({"unit": ""}) is None and unit_of({"unit": 5}) is None and unit_of({"source": "x"}) is None
     assert unit_of(None) is None and unit_of({"unit": "x" * 50}) == "x" * 20
+
+
+def test_a_small_float_keeps_its_significant_digits():
+    # a gain such as kV = 0.00201 V/rpm read back as 0.002 made a tuning run decide its change had not taken effect
+    assert shape(0.00201, "double") == 0.00201 and shape(-0.0000412, "double") == -0.0000412
+    assert shape(0.123456, "double") == 0.1235 and shape(45.123456, "double") == 45.1235
+    assert shape(3e-17, "double") == 0.0  # float noise still rounds away

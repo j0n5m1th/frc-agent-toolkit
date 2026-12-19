@@ -1,6 +1,6 @@
 ---
 name: wpilib-project
-description: Explain or review a WPILib Java robot project. Use for "explain our code", "what does each button do", "review my code", loop overruns, or before competition.
+description: Review or explain WPILib Java robot code (build, then a checklist). Use for "explain our code", "review my robot code", "what will break", button maps.
 ---
 
 Needs `vscode`; if tools are missing, say which to switch back on in `/mcp`, then stop.

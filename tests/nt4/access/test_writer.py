@@ -87,6 +87,14 @@ def test_unpublish_reports_held_once(inst, publishers):
     assert "/t/u" not in publishers
 
 
+def test_unpublish_right_after_a_write_waits_out_the_flush_limit(inst, publishers, monkeypatch):
+    slept = []
+    monkeypatch.setattr(writer.time, "sleep", slept.append)
+    writer.set_value(inst, publishers, "/t/u", 1, "int", PublishOptions())
+    assert writer.unpublish(inst, publishers, "/t/u", last_write=writer.time.monotonic()) is True
+    assert slept  # waited, so the flush is not the one ntcore ignores within 10 ms of the last
+
+
 def test_retained_topic_leaves_a_ghost_after_release(inst, publishers):
     writer.set_value(inst, publishers, "/gh/keep", 5, "int", PublishOptions(properties={"retained": True}))
     assert writer.unpublish(inst, publishers, "/gh/keep") is True

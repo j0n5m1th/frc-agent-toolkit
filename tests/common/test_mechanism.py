@@ -2,7 +2,7 @@
 
 import pytest
 
-from frc_mcp_wpilib.mechanism import analyze_mechanism
+from frc_mcp_wpilib.mechanism import analyze_mechanism, measure_step
 from frc_mcp_wpilib.tracking import NothingToCompare
 
 S = 1_000_000
@@ -80,3 +80,39 @@ def test_a_stall_peak_between_velocity_updates_is_still_the_peak():
     current = [(n * STEP_US, 90.0 if n == 103 else 45.0) for n in range(200)]  # a spike between two velocity updates
     out = analyze_mechanism(setpoint, measurement, [(0, 4 * S)], 0, velocity, current)
     assert out["stalls"]["first"][0]["max_a"] == 90.0
+
+
+def test_steps_also_give_rise_time_final_error_and_crossings():
+    setpoint, measurement = series([(1.0, 10.0)])
+    steps = analyze_mechanism(setpoint, measurement, [], 0)["steps"]
+    assert 0.22 <= steps["rise_s"]["max"] <= 0.28  # 90% of the way, rising 110% in 0.3 s
+    assert steps["final_error"] == {"avg": 0.0, "max_abs": 0.0}
+    one = measure_step(0.0, 10.0, S, [r for r in measurement if r[0] >= S])
+    assert one["crossings"] == 1 and one["overshoot_pct"] == pytest.approx(10.0, abs=1.5)
+
+
+def test_a_step_that_stops_short_says_how_far_it_got_and_by_how_much():
+    rows = [(n * STEP_US, 8.0 * min(1.0, n / 20)) for n in range(100)]  # stops at 8 of 10
+    one = measure_step(0.0, 10.0, 0, rows)
+    assert "rise_s" not in one and one["reached_pct"] == 80 and "settle_s" not in one
+    assert one["final_error"] == pytest.approx(-2.0) and one["crossings"] == 0
+
+
+def test_a_falling_step_is_measured_the_same_way():
+    rows = [(n * STEP_US, 10.0 - 10.0 * min(1.0, n / 10)) for n in range(60)]
+    one = measure_step(10.0, 0.0, 0, rows)
+    assert one["rise_s"] == pytest.approx(0.18) and one["settle_s"] == pytest.approx(0.18) and one["final_error"] == 0.0
+
+
+def test_sensor_noise_around_the_setpoint_is_not_ringing():
+    # settled, with a noisy sensor flipping either side of the setpoint by much less than the settle band
+    rows = [(n * STEP_US, 10.0 if n > 10 else n * 1.0) for n in range(60)]
+    noisy = [(t, v + (0.05 if n % 2 else -0.05) if n > 10 else v) for n, (t, v) in enumerate(rows)]
+    assert measure_step(0.0, 10.0, 0, noisy)["crossings"] == 0
+
+
+def test_a_mechanism_summary_says_how_far_a_step_that_stopped_short_got():
+    setpoint = [(0, 0.0), (S, 10.0)]
+    measurement = [(n * STEP_US, 7.0 * min(1.0, max(0.0, n * 0.02 - 1) / 0.5)) for n in range(400)]  # stops at 70%
+    steps = analyze_mechanism(setpoint, measurement, [], 0)["steps"]
+    assert steps["settled"] == 0 and steps["stopped_short"] == {"count": 1, "least_reached_pct": 70}

@@ -103,9 +103,20 @@ def _hex_value(data: bytes, reason: str | None) -> Any:
     return out
 
 
+SMALL_EXTRA_DIGITS = 6  # a value under 1 keeps up to this many more decimals, so a gain like 0.00201 is not shown as 0.002
+
+
+def _round_float(v: float, precision: int) -> float:
+    """`precision` decimals, or `precision` significant digits for a value under 1 (up to SMALL_EXTRA_DIGITS more decimals)."""
+    if v == 0 or abs(v) >= 1:
+        return round(v, precision)
+    extra = -math.floor(math.log10(abs(v))) - 1  # leading zeros after the point
+    return round(v, precision + min(extra, SMALL_EXTRA_DIGITS))
+
+
 def _round(v: Any, precision: int) -> Any:
     if isinstance(v, float):
-        return round(v, precision) if math.isfinite(v) else str(v)
+        return _round_float(v, precision) if math.isfinite(v) else str(v)
     if isinstance(v, dict):
         return {k: _round(x, precision) for k, x in v.items()}
     if isinstance(v, (list, tuple)):

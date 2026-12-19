@@ -44,6 +44,7 @@ LIVE_ONLY = {
     "nt4_capture_stop": "ends that recording",
     "nt4_set_value": "writes to the robot, which a log cannot take",
     "nt4_release_publisher": "undoes a write",
+    "nt4_step": "changes a goal on the robot to measure the response; a log can only show steps someone made (wpilog_mechanism)",
 }
 
 

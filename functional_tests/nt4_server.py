@@ -23,7 +23,7 @@ from harness import (
 READ_TOOLS = {"nt4_capture_query", "nt4_capture_start", "nt4_capture_stop", "nt4_connection", "nt4_get_values",
               "nt4_get_widgets", "nt4_inspect", "nt4_list_topics", "nt4_status", "nt4_wait_for", "nt4_watch",
               "nt4_scan", "nt4_swerve", "nt4_power", "nt4_mechanism", "nt4_correlate", "nt4_pose", "nt4_health"}
-WRITE_TOOLS = {"nt4_release_publisher", "nt4_set_value"}  # listed only with NT4_ALLOW_WRITES=1, an allowed prefix and no NT4_READ_ONLY
+WRITE_TOOLS = {"nt4_release_publisher", "nt4_set_value", "nt4_step"}  # listed only with NT4_ALLOW_WRITES=1, an allowed prefix and no NT4_READ_ONLY
 TOOLS = READ_TOOLS | WRITE_TOOLS
 WRITE_SETTINGS = {"NT4_ALLOW_WRITES": "1", "NT4_WRITE_PREFIXES": "/Fake/Tunable"}
 

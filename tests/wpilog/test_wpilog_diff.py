@@ -158,3 +158,28 @@ def test_a_diff_says_when_the_two_logs_come_from_different_code_even_with_a_filt
     assert out["code"] == {"l1": {"GitSHA": "aaa111"}, "l2": {"GitSHA": "bbb222"}} and "different code" in out["warning"]
     assert "code" not in diff_queries.diff({"l1": a, "l2": with_sha("c.wpilog", "aaa111")}, "/Tune", None, 50)
     assert diff_queries.diff({"l1": a, "l2": with_sha("d.wpilog", "bbb222")}, "/Tune", None, 50)["code"]["l1"] == {"GitSHA": "aaa111"}
+
+
+def test_a_gain_tuned_live_in_both_logs_is_compared_by_its_final_value(tmp_path):
+    # seen on a physics simulation: kP set over NetworkTables after boot in both runs (0.16, then 0.6) was in no section at all
+    first = build(tmp_path / "good.wpilog", p=0.5, d_tuned_to=0.16)
+    second = build(tmp_path / "bad.wpilog", p=0.5, d_tuned_to=0.6)
+    out = diff({"l1": first, "l2": second})
+    assert out["tuned_in_both"] == {"/Tune/Tuned": {"l1": 0.16, "l2": 0.6}} and "final values" in out["tuned_note"]
+    assert "/Tune/Tuned" not in out.get("changed", {}) and "varied_in" not in out
+
+
+def test_a_gain_tuned_to_the_same_value_in_both_logs_is_not_listed(tmp_path):
+    out = diff({"l1": build(tmp_path / "a.wpilog", p=0.5, d_tuned_to=0.3), "l2": build(tmp_path / "b.wpilog", p=0.5, d_tuned_to=0.3)})
+    assert "tuned_in_both" not in out
+
+
+def test_a_slow_signal_is_not_taken_for_a_gain_tuned_in_both_logs(tmp_path):
+    # seen on a simulation: arm position and volts (about 1600 updates, under the busy limit) were listed as tuned
+    a, b = LogWriter(), LogWriter()
+    for w, offset in ((a, 0.0), (b, 1.0)):
+        slow = w.start("NT:/Arm/Position", "double", "", BASE)
+        for k in range(30):  # changes 30 times: a signal, though far below the busy limit
+            w.append(slow, k + offset, BASE + k * S)
+    out = diff({"l1": LogFile(a.save(tmp_path / "sa.wpilog")), "l2": LogFile(b.save(tmp_path / "sb.wpilog"))})
+    assert "tuned_in_both" not in out

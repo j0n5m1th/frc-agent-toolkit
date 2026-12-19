@@ -26,7 +26,7 @@ def swerve(log: LogLike, measured: str | None, setpoint: str | None, window: Ran
     """The `wpilog_swerve` answer: how each module followed its command over the window (default: while enabled), and which topics were used.
 
     Raises WPILogError for a named topic that is missing or is not a `SwerveModuleState[]` array."""
-    require_topics(log, (measured, setpoint), (core.STATE_TYPE,), f"a swerve array is {core.STATE_TYPE}")
+    require_topics(log, (measured, setpoint), core.STATE_TYPES, "a swerve array is SwerveModuleState[] (2027: SwerveModuleVelocity[])")
     pair = log_pair(log, measured, setpoint)
     if pair.measured is None or pair.setpoint is None:
         why = "pass both measured= and setpoint= as SwerveModuleState[] topics" if measured or setpoint else "no measured and commanded SwerveModuleState[] pair follows a known name; pass measured= and setpoint="

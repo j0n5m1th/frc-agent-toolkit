@@ -13,8 +13,8 @@ from frc_mcp_core.toolset import GATE_TAG_PREFIX, GATED_TAG, set_gate_visibility
 
 TOOL_FILES = sorted(FRC.glob("servers/*/*/tools/*.py"))
 REQUIRE_CALLS = {"require", "require_record"}
-# Gated tools that do not call `.require()` themselves: nt4's write tools refuse inside `check_writable` (switch, prefixes and read-only together).
-REFUSE_ELSEWHERE = {"nt4_set_value", "nt4_release_publisher"}
+# Gated tools that do not call `.require()` themselves: nt4's write tools (and nt4_step) refuse inside `check_writable` (switch, prefixes and read-only together).
+REFUSE_ELSEWHERE = {"nt4_set_value", "nt4_release_publisher", "nt4_step"}
 # Gate switches the plugin's settings dialog has no setting for: NT4 writes also need NT4_WRITE_PREFIXES, which the dialog cannot hold, so the plugin offers
 # only the read-only switch (on by default) and a user who wants writes sets NT4_ALLOW_WRITES and the prefixes on the server themselves.
 NOT_IN_DIALOG = {"NT4_ALLOW_WRITES"}

@@ -4,13 +4,15 @@ The caller names the mechanism's signals; nothing is guessed from a name, becaus
 what its units are. A setpoint in rotations beside a position in meters gives a following error that means nothing, so the two must share units.
 
 Following error is the measurement minus the setpoint in force. A step is a setpoint change larger than 5% of the previous setpoint (and at least 0.01);
-its overshoot and settling time (until the measurement stays within 5% of the step size) are rules of thumb, not a controller analysis. A stall is a stretch
+its overshoot, rise time (until the measurement has gone 90% of the way from where it was to the new setpoint), settling time (until it stays within 5%
+of the step size) and final error (the last 10% of the samples, minus the setpoint) are rules of thumb, not a controller analysis. A stall is a stretch
 with the mechanism nearly stopped while its current is high.
 """
 
 import math
 from bisect import bisect_left, bisect_right
 from collections.abc import Sequence
+from statistics import fmean
 from typing import Any
 
 from .reduce.stats import US_PER_S
@@ -25,6 +27,8 @@ from .tracking import (
 STEP_FRACTION = 0.05  # a setpoint change this big (of the previous setpoint) is a step
 STEP_MIN = 0.01
 SETTLE_BAND = 0.05  # settled = staying within 5% of the step size around the new setpoint
+RISE_FRACTION = 0.9  # risen = 90% of the way from where the measurement was to the new setpoint
+FINAL_FRACTION = 0.1  # the final value is the mean of the last 10% of the samples
 STEP_LOOKAHEAD_US = 5 * US_PER_S  # a step is judged on the measurement for this long, or until the setpoint changes again
 STEP_MIN_SAMPLES = 5
 STALL_AMPS = 30.0
@@ -50,12 +54,36 @@ def _commands(setpoint: Sequence[Row], window: Window) -> list[Row]:
     return ([(lo, held)] if held is not None else []) + [r for r in setpoint if lo < r[0] <= hi]
 
 
+def measure_step(before: float, after: float, t: int, seen: Sequence[Row]) -> dict[str, Any]:
+    """One step of the setpoint from `before` to `after` at time `t`, judged on `seen` (the measurement rows from `t` on, at least two).
+    Overshoot is past the new setpoint, as a share of the step size; `rise_s` is missing when the measurement never got 90% of the way
+    (`reached_pct` says how far it got); `settle_s` is missing when it ended outside the band; `crossings` counts the times it swung
+    from one side of the new setpoint to the other by more than the settle band (more than one is ringing; sensor noise is not)."""
+    size = abs(after - before)
+    direction = 1 if after > before else -1
+    values = [float(v) for _, v in seen]
+    start = values[0]
+    out: dict[str, Any] = {"overshoot_pct": round(max(0.0, max(direction * (v - after) for v in values) / size * 100), 1)}
+    to_go = direction * (after - start)  # how far the measurement had to move; 0 or less: it was already there
+    reached = next((at for at, v in seen if direction * (float(v) - start) >= RISE_FRACTION * to_go), None)
+    if reached is not None:
+        out["rise_s"] = round((reached - t) / US_PER_S, 2)
+    else:
+        out["reached_pct"] = round(max(direction * (v - start) for v in values) / to_go * 100)
+    outside = [at for at, v in seen if abs(float(v) - after) > SETTLE_BAND * size]
+    if not outside or outside[-1] < seen[-1][0]:  # the measurement ended inside the band: it settled
+        out["settle_s"] = round((outside[-1] - t) / US_PER_S, 2) if outside else 0.0
+    tail = values[-max(2, math.ceil(len(values) * FINAL_FRACTION)):]
+    out["final_error"] = round(fmean(tail) - after, 4)
+    signs = [math.copysign(1, v - after) for v in values if abs(v - after) > SETTLE_BAND * size]
+    out["crossings"] = sum(1 for a, b in zip(signs, signs[1:], strict=False) if a != b)
+    return out
+
+
 def _steps(setpoint: Sequence[Row], measurement: Sequence[Row], windows: Sequence[Window]) -> dict[str, Any] | None:
     numbers = finite_numbers(setpoint)
     times = [t for t, _ in measurement]
-    overshoots: list[float] = []
-    settles: list[float] = []
-    found = 0
+    found: list[dict[str, Any]] = []
     for window in windows:
         commands = _commands(numbers, window)
         for i in range(1, len(commands)):
@@ -67,17 +95,24 @@ def _steps(setpoint: Sequence[Row], measurement: Sequence[Row], windows: Sequenc
             seen = measurement[bisect_left(times, t):bisect_right(times, end)]
             if len(seen) < STEP_MIN_SAMPLES:
                 continue
-            found += 1
-            direction = 1 if float(after) > float(before) else -1
-            overshoots.append(max(0.0, max(direction * (float(v) - float(after)) for _, v in seen) / size * 100))
-            outside = [at for at, v in seen if abs(float(v) - float(after)) > SETTLE_BAND * size]
-            if not outside or outside[-1] < seen[-1][0]:  # the measurement ended inside the band: it settled
-                settles.append((outside[-1] - t) / US_PER_S if outside else 0.0)
+            found.append(measure_step(float(before), float(after), t, seen))
     if not found:
         return None
-    out: dict[str, Any] = {"count": found, "settled": len(settles), "overshoot_pct": {"avg": round(sum(overshoots) / found, 1), "max": round(max(overshoots), 1)}}
+    overshoots = [step["overshoot_pct"] for step in found]
+    settles = [step["settle_s"] for step in found if "settle_s" in step]
+    rises = [step["rise_s"] for step in found if "rise_s" in step]
+    short = [step["reached_pct"] for step in found if "reached_pct" in step]
+    errors = [step["final_error"] for step in found]
+    out: dict[str, Any] = {"count": len(found), "settled": len(settles), "overshoot_pct": {"avg": round(sum(overshoots) / len(found), 1), "max": round(max(overshoots), 1)}}
     if settles:
         out["settling_s"] = {"avg": round(sum(settles) / len(settles), 2), "max": round(max(settles), 2)}
+    if rises:
+        out["rise_s"] = {"avg": round(sum(rises) / len(rises), 2), "max": round(max(rises), 2)}
+        if len(rises) < len(found):
+            out["rise_s"]["rose"] = len(rises)  # the others never got 90% of the way
+    if short:  # why a step did not settle: it stopped short (feedforward missing, kP too small)
+        out["stopped_short"] = {"count": len(short), "least_reached_pct": min(short)}
+    out["final_error"] = {"avg": round(fmean(errors), 4), "max_abs": round(max(abs(e) for e in errors), 4)}
     return out
 
 

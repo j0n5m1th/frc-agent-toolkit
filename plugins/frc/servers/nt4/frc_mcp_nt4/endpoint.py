@@ -13,7 +13,7 @@ from .errors import NT4Error
 _HOSTNAME = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
 DRIVER_STATION_PORT = 1740  # the Driver Station's only slot: a second client there takes the robot's comms
 RESOLVE_WAIT_S = 3.0  # an mDNS name that does not answer must not hold the connection up for long
-_ALLOWED = "Allowed: '127.0.0.1' (sim), '10.TE.AM.2', 'roborio-TEAM-frc.local' or a robot-network IP."
+_ALLOWED = "Allowed: '127.0.0.1' (sim), '10.TE.AM.2', 'robot.local' or a robot-network IP."
 
 
 def _literal(host: str) -> str | None:
@@ -47,7 +47,7 @@ def _lookup(host: str) -> list[str]:
 
 
 async def check_resolved(host: str) -> None:
-    """For a host NAME: when it resolves, every address must be a robot-network one. A name that does not resolve here (an mDNS `roborio-TEAM-frc.local`
+    """For a host NAME: when it resolves, every address must be a robot-network one. A name that does not resolve here (an mDNS `robot.local`
     is found by the connection itself) is left to the connection attempt. An IP address needs no lookup.
     """
     host = host.strip()

@@ -115,7 +115,7 @@ Sources:
 
 **Simulation, logging, generated code**
 - **Only sim code uses `getSimState()`.** Set `Orientation` to match the real mechanism (sim ignores the invert setting), and set the supply voltage. [C/api-reference/simulation/simulation-intro.html]
-- **SignalLogger starts on its own** on a roboRIO 2 or with a USB drive, and stops when 5 MB of free space is left. Check what `setPath()` returns. [C/api-reference/api-usage/signal-logging.html]
+- **SignalLogger starts on its own** on a Systemcore or with a USB drive, and stops when 5 MB of free space is left. Check what `setPath()` returns. [C/api-reference/api-usage/signal-logging.html]
 - **`TunerConstants` is generated.** Regenerate it from the saved Tuner X project instead of editing it by hand, but do tune its gains. [C/tuner/tuner-swerve/generating-running-project.html]
 
 ## 4. AdvantageKit

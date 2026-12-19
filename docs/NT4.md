@@ -18,7 +18,7 @@ Install and the practice robot are in [GETTING_STARTED](GETTING_STARTED.md#3-try
 The server needs a host and a port:
 
 - **A simulation or the practice robot:** host `localhost`, port `5810`.
-- **A real robot:** a roboRIO commonly uses `10.TE.AM.2` on port 5810 (team 1234 is `10.12.34.2`, team 732 is `10.7.32.2`). See [WPILib's address guide](https://docs.wpilib.org/en/stable/docs/networking/networking-introduction/ip-configurations.html) for other setups. Use your team's real address. In the plugin, set `nt4_host` in `/config`. Without the plugin, set `NT4_HOST` and `NT4_PORT` and restart the server. With `NT4_HOST` set, tools connect on first use. If it is unset, ask the assistant to connect to a host and port.
+- **A real robot:** a Systemcore commonly uses `10.TE.AM.2` on port 5810 (team 1234 is `10.12.34.2`, team 732 is `10.7.32.2`). See [WPILib's address guide](https://docs.wpilib.org/en/stable/docs/networking/networking-introduction/ip-configurations.html) for other setups. Use your team's real address. In the plugin, set `nt4_host` in `/config`. Without the plugin, set `NT4_HOST` and `NT4_PORT` and restart the server. With `NT4_HOST` set, tools connect on first use. If it is unset, ask the assistant to connect to a host and port.
 - Keep the robot in read-only mode while you are just looking. See [Writing](NT4_ADVANCED.md#writing-off-by-default).
 - After you change `nt4_host`, reconnect `nt4` in `/mcp`.
 
@@ -46,6 +46,7 @@ You do not need to name tools. Describe what you want and the assistant picks on
 | `nt4_inspect` | Who is connected, and who publishes or reads a topic | "Who publishes /Tunables/ShooterRPS?" |
 | `nt4_health` | A Systemcore (port 6810): battery, CPU, CAN, alerts, ranked | "Is the controller OK?" |
 | `nt4_set_value`, `nt4_release_publisher` | Write a value, or release what you published (off by default) | "Set /Tunables/Testing/ShooterRPS to 50." |
+| `nt4_step` | Tuning: change a goal and measure the response from that moment: overshoot, rise and settling time, final error (off by default, like writes) | "Step the arm goal to 45 and tell me how it settled." |
 
 Prompts you can pick in your assistant, if it supports them: `explore_robot`, `diagnose_mechanism`, `compare_robot_signals`, `check_signal_steadiness`, `diagnose_connection`. They only read.
 

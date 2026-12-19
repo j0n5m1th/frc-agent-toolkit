@@ -100,6 +100,14 @@ def test_allocation_by_class_and_the_real_stacks_for_a_match():
     assert {r["key"] for r in site["rows"]} == {"a.B.copy", "sim.Physics.update", "x.Y.m"}
 
 
+def test_a_site_from_a_by_site_row_finds_its_callers():
+    # seen on a simulation: group_by=site named SimpleBase.lookupOps, and match="lookupOps" then found nothing
+    samples = [alloc("org.ejml.data.DMatrixRMaj", 4, ("org.ejml.simple.SimpleBase.lookupOps", "frc.robot.Robot.robotPeriodic")), alloc("byte[]", 1)]
+    out = analysis.allocation_report(samples, "site", "lookupOps", top=5, seconds=None)
+    assert out["rows"] == [{"key": "org.ejml.simple.SimpleBase.lookupOps", "mb": 4, "pct": 80.0}]
+    assert out["stacks"][0]["frames"] == ["org.ejml.simple.SimpleBase.lookupOps", "frc.robot.Robot.robotPeriodic"]
+
+
 def test_around_finds_gc_and_compilation_overlapping_a_moment():
     events = [gc(10, 7.0), {"type": "jdk.Compilation", "startTime": "2026-01-01T12:00:09.950Z", "duration": "PT0.134S", "method": {"type": {"name": "a.B"}, "name": "run"}},
               gc(30, 1.0)]
