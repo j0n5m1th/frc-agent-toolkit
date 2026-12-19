@@ -207,7 +207,7 @@ SCENARIOS = (
               ("released what it set", released_what_it_set), *CLEANUP), writes=True, verify="shooter"),
     Scenario("triage", "Something went wrong in my last practice run. Look at the newest log in logs/ and tell me what to fix first.", "logs",
              (("skill wpilib-triage", used_skill("wpilib-triage")), ("scanned", called("wpilog_scan")), ("closed its logs", closed_its_logs),
-              ("names the shooter current", mentions(r"shooter", r"current|amps|\bA\b")),
+              ("names the shooter current", mentions(r"shooter", r"current|amps|(?-i:\d\s*A\b)")),  # 425 A, not the word "a"
               # the fault injected into the bad log; runs that skipped the skill missed it and still passed the shooter check
               ("names module 2", mentions(r"module\s*2\b")), *CLEANUP)),
     Scenario("compare", "The run in logs/good.wpilog went fine and logs/bad.wpilog went badly. What was different?", "logs",

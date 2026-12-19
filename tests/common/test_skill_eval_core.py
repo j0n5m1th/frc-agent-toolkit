@@ -132,3 +132,10 @@ def test_an_account_limit_is_not_run_not_a_failed_skill():
     assert not_run(failed) is None  # a real failure is still graded
     summary = summarize([])
     assert "**stopped early, the rest not run: limit.**" in markdown({**summary, "stopped": "stopped early, the rest not run: limit"}, [])
+
+
+def test_the_shooter_check_needs_a_current_not_the_word_a():
+    check = dict(next(s for s in SCENARIOS if s.name == "triage").checks)["names the shooter current"]
+    assert not check(Trace(answer="The shooter is having a problem."))[0]
+    assert check(Trace(answer="The shooter draws 425 A on spin-up."))[0]
+    assert check(Trace(answer="Shooter current spikes at 20 s."))[0]
