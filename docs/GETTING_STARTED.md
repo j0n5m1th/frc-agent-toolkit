@@ -40,6 +40,8 @@ It listens on port 5810 on your computer. The plugin's `nt4_host` setting is `12
 
 **A practice log.** In your project folder, run the same command with `demo log` at the end. It writes `practice.wpilog` in the folder you ran it from, so open Claude Code in that same folder. Ask "what happened in practice.wpilog?".
 
+Want something to find? Add `--scenario brownout` (`demo log --scenario brownout`): at 12 seconds an elevator surge pulls the battery to 6.5 V, with a brownout flag. Ask "what should we fix after practice.wpilog?" and the triage skill should name it.
+
 ## 4. Connect a real robot
 
 1. Open `/config` and set **NetworkTables host** (`nt4_host`) to the robot's address, then reconnect `nt4` in `/mcp`. Servers read settings only when they start. If a changed setting does not take effect, restart Claude Code. A Systemcore commonly uses `10.TE.AM.2`: team 1234 is `10.12.34.2`. Other setups: [WPILib's address guide](https://docs.wpilib.org/en/stable/docs/networking/networking-introduction/ip-configurations.html).

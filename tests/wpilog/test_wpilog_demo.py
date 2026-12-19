@@ -25,6 +25,27 @@ def test_the_command_writes_a_log_the_reader_opens(tmp_path, capsys):
     assert load(out) is not None
 
 
+async def test_the_brownout_scenario_gives_the_scan_something_to_find_and_the_clean_one_does_not(log_dir):
+    import json
+
+    from frc_mcp_wpilog.tools import data_tools, file_tools
+
+    demo.build(scenario="brownout").save(log_dir / "bad.wpilog")
+    demo.build().save(log_dir / "ok.wpilog")
+    await file_tools.wpilog_open("bad.wpilog")
+    bad = json.loads((await data_tools.wpilog_scan()).content[0].text)
+    assert bad["flags"][0].startswith("high: brownout flag") and bad["battery"]["min_v"] == demo.BROWNOUT_V
+    assert bad["messages"]["errors"] == 2
+    await file_tools.wpilog_open("ok.wpilog")
+    good = json.loads((await data_tools.wpilog_scan()).content[0].text)
+    assert not any("brownout" in flag or "battery fell" in flag for flag in good["flags"]) and good["messages"]["errors"] == 1
+
+
+def test_an_unknown_scenario_is_refused():
+    with pytest.raises(ValueError, match="scenario"):
+        demo.build(30, "meltdown")
+
+
 def test_a_length_outside_the_range_is_refused(tmp_path, capsys):
     with pytest.raises(SystemExit) as stop:
         demo.main(["--out", str(tmp_path / "x.wpilog"), "--seconds", "5"])
