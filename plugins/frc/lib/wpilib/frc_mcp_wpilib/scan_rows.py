@@ -18,15 +18,15 @@ def text_lines(rows: Iterable[Row]) -> list[tuple[int, str]]:
     """The text each row carries, as (time, text). A text array (WPILib Alerts publish `string[]`, the whole current list on every
     change) gives one line per entry that was not in the row before it, so an alert that stays on is counted once."""
     lines: list[tuple[int, str]] = []
-    before: list[str] = []
+    before: set[str] = set()
     for t, v in rows:
         if isinstance(v, (list, tuple)):
             now = [x if isinstance(x, str) else str(x) for x in v]
             lines += [(t, x) for x in now if x not in before]
-            before = now
+            before = set(now)
         else:
             lines.append((t, v if isinstance(v, str) else str(v)))  # a name restarted with another type holds both
-            before = []
+            before = set()
     return lines
 
 

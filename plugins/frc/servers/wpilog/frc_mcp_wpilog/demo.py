@@ -94,12 +94,13 @@ def build(seconds: float = DEFAULT_SECONDS, scenario: str = "clean") -> LogWrite
         t = n * STEP_S
         amps = elevator_current(t)
         volts = round(12.6 - 0.03 * (amps - BASE_A), 3)
-        if sag and in_brownout(t):
+        surge = in_brownout(t)
+        if sag and surge:
             amps, volts = round(amps + SURGE_A, 3), BROWNOUT_V
         w.append(current, amps, at(t))
         w.append(voltage, volts, at(t))
         if brown is not None:
-            w.append(brown, in_brownout(t), at(t))
+            w.append(brown, surge, at(t))
         w.append(angle, round(arm_angle(t), 3), at(t))
         w.append(pose, struct.pack("<ddd", pose_x(t), 2.0, 0.0), at(t))
         w.append(speeds, struct.pack("<ddd", speed_vx(t), 0.0, 0.0), at(t))

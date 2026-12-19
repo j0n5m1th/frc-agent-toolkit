@@ -6,7 +6,7 @@ client: nothing is published and port 1740 (the Driver Station's single slot) is
 
 import asyncio
 import time
-from typing import Any
+from typing import Any, TypeGuard
 
 from frc_mcp_wpilib.schema import structs
 
@@ -18,7 +18,7 @@ SCHEMA = "/.schema/struct:ControlWord"
 BLOCKING = ("enabled", "fmsAttached")  # a robot that is enabled, or run by the field, is never restarted from here
 
 
-def is_complete(word: Any) -> bool:
+def is_complete(word: Any) -> TypeGuard[dict[str, Any]]:
     """A decoded ControlWord that has every BLOCKING field. One without them says nothing about the robot, so it counts as unknown."""
     return isinstance(word, dict) and all(name in word for name in BLOCKING)
 

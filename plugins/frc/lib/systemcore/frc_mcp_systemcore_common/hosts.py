@@ -102,7 +102,7 @@ DRIVER_STATION_PORT = 1740  # the Driver Station's only slot: a connection there
 
 
 def refuse_driver_station_port(number: int, *, setting: str, error: type[Exception]) -> int:
-    """`number`, or `error` if it is port 1740. One place for the rule, so a server cannot forget it."""
+    """`number`, or `error` if it is port 1740. The one copy of the rule for the Systemcore and Diagnostic Server readers (the NT4 server does not import this package and has its own)."""
     if number == DRIVER_STATION_PORT:
         raise error(f"{setting} has port {DRIVER_STATION_PORT}, the Driver Station's only slot. It is never connected to.")
     return number

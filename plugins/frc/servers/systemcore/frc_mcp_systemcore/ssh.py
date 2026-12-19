@@ -20,6 +20,8 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
+from frc_mcp_wpilib.files import write_atomic
+
 from . import config, net, state
 from .errors import HostKeyChanged, NeedsProvisioning, SystemcoreError
 
@@ -143,7 +145,7 @@ class Session:
         free = shutil.disk_usage(local.parent).free
         if size - have > free:
             raise SystemcoreError(f"Not enough disk space in {local.parent} for {remote} ({size - have} bytes needed, {free} free).")
-        meta.write_text(json.dumps(stamp), encoding="utf-8")
+        write_atomic(meta, json.dumps(stamp))
         with self.sftp.open(remote, "rb") as source, part.open("r+b" if have else "wb") as out:
             if have:
                 source.seek(have)

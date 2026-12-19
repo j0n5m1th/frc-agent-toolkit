@@ -43,9 +43,7 @@ async def guard(host: str, force: bool = False) -> dict[str, Any]:
     if blocked := robot_state.blockers(word):
         raise SystemcoreError(f"The robot is {' and '.join('enabled' if b == 'enabled' else 'attached to a field (FMS)' for b in blocked)}, so nothing was "
                               "restarted. Disable the robot first (and never do this during a match).")
-    if not robot_state.is_complete(word):
-        word = None  # a word without `enabled` or `fmsAttached` says nothing: unknown, never "safe"
-    if word is not None:
+    if robot_state.is_complete(word):  # a word without `enabled` or `fmsAttached` says nothing: unknown, never "safe"
         return {"robot_state": {k: word[k] for k in ("enabled", "eStop", "dsAttached") if k in word}}
     if await _robot_service_is_down(host):
         return {"robot_state": "unknown (robot program is stopped)"}

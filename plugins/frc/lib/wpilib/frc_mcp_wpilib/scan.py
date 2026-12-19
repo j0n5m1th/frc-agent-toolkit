@@ -130,7 +130,9 @@ def _messages(rows: TopicRows, names: list[str], origin: int) -> tuple[dict[str,
     first_text: dict[str, str] = {}
     for name in names:
         # WPILib Alerts: the level is the topic (`.../Alerts/errors`), not a word in the text, so every entry of a text array counts
-        level = ALERT_LEVELS.get(name.lower().rsplit("/", 1)[-1]) if any(isinstance(v, (list, tuple)) for _, v in rows[name]) else None
+        level = ALERT_LEVELS.get(name.lower().rsplit("/", 1)[-1]) if "/alerts/" in name.lower() else None
+        if level and not any(isinstance(v, (list, tuple)) for _, v in rows[name]):
+            level = None  # a plain text topic that happens to be called `errors` is judged by its words
         for t, text in text_lines(rows[name]):
             low, at = text.lower(), round((t - origin) / US_PER_S, 1)
             if "overrun" in low:
