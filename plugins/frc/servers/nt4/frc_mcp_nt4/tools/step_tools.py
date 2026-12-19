@@ -116,6 +116,10 @@ async def nt4_step(
             if isinstance(read, ReadMiss):
                 raise NT4Error(f"Could not read {topic} before changing it: {read.hint}")
             goal_before = float(read.value.value())
+            if goal_before == value:
+                return reply({"topic": topic, "sent": value, "measurement": measurement,
+                              **no_match({"before": {"setpoint": goal_before, "measurement": None}},
+                                         f"the setpoint was already {value}: step to a different value")})
         # the recording starts first and the goal goes out only while it runs: a failed start must not move the robot
         started = _now_us()
         recording = asyncio.create_task(record_rows(names, BEFORE_S + duration_s))

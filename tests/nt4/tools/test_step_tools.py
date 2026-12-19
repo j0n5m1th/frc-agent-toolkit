@@ -1,6 +1,7 @@
 """nt4_step's analysis of one recording: the step timed from the robot's setpoint (or from the send), and what it says when nothing happened."""
 
 import asyncio
+import json
 
 import pytest
 
@@ -84,16 +85,29 @@ class _Op:
         return False
 
 
+class _Val:
+    def __init__(self, value):
+        self._v = value
+
+    def value(self):
+        return self._v
+
+
 class _Session:
     """Enough of the session for nt4_step's order of events: what was sent, and whether the recording ran to its end."""
 
     port = 5810
 
-    def __init__(self, fail_send=False):
-        self.sent, self.fail_send = [], fail_send
+    def __init__(self, fail_send=False, goal=0.0):
+        self.sent, self.fail_send, self.goal = [], fail_send, goal
 
     def operation(self):
         return _Op()
+
+    async def get_values(self, topics, timeout_s):
+        from frc_mcp_nt4.access.reading import Observed
+
+        return {name: Observed("double", _Val(self.goal)) for name in topics}
 
     def set_value(self, topic, value, type_str, options):
         if self.fail_send:
@@ -125,6 +139,22 @@ async def test_a_recording_that_fails_to_start_sends_nothing(fast_step, monkeypa
         await fast_step.nt4_step("/Test/Goal", 1.0, "/Test/Pos", setpoint="/Test/Sp", duration_s=1)
     await asyncio.sleep(0.05)  # a send still pending in the background would land here
     assert fake.sent == []  # the robot was not moved with nothing recording
+
+
+async def test_a_goal_already_in_force_is_refused_before_recording_or_publishing(fast_step, monkeypatch):
+    fake = _Session(goal=1.0)
+    monkeypatch.setattr(fast_step, "session", fake)
+    recorded = []
+
+    async def recording(names, seconds):
+        recorded.append(True)
+        return {}
+
+    monkeypatch.setattr(fast_step, "record_rows", recording)
+    result = await fast_step.nt4_step("/Test/Goal", 1.0, "/Test/Pos", duration_s=5)
+    body = json.loads(result.content[0].text)
+    assert body["status"] == "no_match" and "already 1.0" in body["reason"]
+    assert fake.sent == [] and recorded == []  # no wait, no publisher
 
 
 async def test_a_failed_send_stops_the_recording(fast_step, monkeypatch):
