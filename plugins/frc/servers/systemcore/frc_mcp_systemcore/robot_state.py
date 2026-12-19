@@ -18,6 +18,11 @@ SCHEMA = "/.schema/struct:ControlWord"
 BLOCKING = ("enabled", "fmsAttached")  # a robot that is enabled, or run by the field, is never restarted from here
 
 
+def is_complete(word: Any) -> bool:
+    """A decoded ControlWord that has every BLOCKING field. One without them says nothing about the robot, so it counts as unknown."""
+    return isinstance(word, dict) and all(name in word for name in BLOCKING)
+
+
 def control_word_sync(host: str, wait_s: float = 3.0) -> dict[str, Any] | None:
     """The ControlWord fields (`enabled`, `eStop`, `fmsAttached`, `dsAttached`, ...), or None if they cannot be read within `wait_s`."""
     import ntcore  # here, not at the top: it is only needed when a restart or reboot asks whether the robot is enabled
@@ -25,7 +30,7 @@ def control_word_sync(host: str, wait_s: float = 3.0) -> dict[str, Any] | None:
     instance = ntcore.NetworkTableInstance.create()
     try:
         instance.startClient4(IDENTITY)
-        instance.setServer(host, net.port("nt"))
+        instance.setServer(net.connect_address(host), net.port("nt"))
         word = instance.getTopic(CONTROL_WORD).genericSubscribe()
         schema = instance.getTopic(SCHEMA).genericSubscribe()
         deadline = time.monotonic() + wait_s
@@ -35,7 +40,7 @@ def control_word_sync(host: str, wait_s: float = 3.0) -> dict[str, Any] | None:
                 registry = structs.Registry()
                 registry.add(SCHEMA, bytes(text.getRaw()).decode("utf-8", "replace"))
                 decoded = registry.decode("struct:ControlWord", bytes(value.getRaw()))
-                return decoded if isinstance(decoded, dict) else None
+                return decoded if is_complete(decoded) else None
             time.sleep(0.05)
         return None
     finally:

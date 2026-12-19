@@ -183,9 +183,9 @@ def split_parts(target: Path) -> list[Path]:
     return sorted(p for p in target.parent.iterdir() if pattern.match(p.name))
 
 
-def _remove_outputs(target: Path, before: set[Path]) -> None:
-    """Delete what a failed conversion of THIS run wrote (the target did not exist before: `new_output_path` refuses an existing one; split parts in `before` were there already)."""
-    for path in [target, *(p for p in split_parts(target) if p not in before)]:
+def _remove_outputs(target: Path) -> None:
+    """Delete what a failed conversion of THIS run wrote. Nothing of it existed before: `new_output_path` refuses an existing target and `convert` refuses existing split parts."""
+    for path in [target, *split_parts(target)]:
         path.unlink(missing_ok=True)
 
 
@@ -201,17 +201,18 @@ async def convert(hoot: Path, picked: Picked, target: Path, chosen: list[Signal]
         args += ["-s", ids]
     if unlicensed:
         args.append("--unlicensed")
-    before = set(split_parts(target))  # parts left by an earlier export with this name: never removed or reported as this run's
+    if old := split_parts(target):  # Owlet would write over a part with the same name
+        raise CtreError(f"{old[0].name} already exists, so Owlet could overwrite it. Use another `out` name, or move or delete the old split files yourself.")
     try:
         result = await run_tool(picked.exe.path, args, config.timeout_s())
     except CtreError:  # timed out or could not start: do not leave a half-written file behind
-        _remove_outputs(target, before)
+        _remove_outputs(target)
         raise
     if result.returncode != 0 or not target.is_file():
-        _remove_outputs(target, before)
+        _remove_outputs(target)
         hint = " If it mentions a license, try unlicensed=true (Pro signals are then left out)." if "licen" in result.output.lower() else ""
         raise CtreError(f"Owlet failed (exit {result.returncode}): {result.output[-300:] or 'no message'}.{hint}")
-    parts = [p for p in split_parts(target) if p not in before]
+    parts = split_parts(target)
     files = [target, *parts]
     out: dict[str, object] = {"file": target.name, "signals": len(chosen) if chosen is not None else "all",
                               "mb": round(sum(f.stat().st_size for f in files) / 2**20, 1)}  # beside the hoot file; the Owlet used is in owlet_info

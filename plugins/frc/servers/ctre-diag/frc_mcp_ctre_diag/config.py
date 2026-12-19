@@ -10,6 +10,7 @@ from frc_mcp_ctre.errors import CtreError
 from frc_mcp_systemcore_common.hosts import check_host, checked_address
 
 DEFAULT_HOST = "172.30.0.1"
+DRIVER_STATION_PORT = 1740
 
 
 def host(given: str | None = None) -> str:
@@ -24,7 +25,10 @@ def address(host: str) -> str:
 
 
 def port() -> int:
-    return int(env_number("DIAG_PORT", 1250, 1, 65535, CtreError))
+    number = int(env_number("DIAG_PORT", 1250, 1, 65535, CtreError))
+    if number == DRIVER_STATION_PORT:
+        raise CtreError(f"DIAG_PORT is {DRIVER_STATION_PORT}, the Driver Station's only slot. It is never connected to.")
+    return number
 
 
 def timeout_s() -> float:

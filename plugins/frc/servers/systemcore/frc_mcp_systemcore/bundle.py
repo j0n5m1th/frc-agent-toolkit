@@ -7,21 +7,23 @@ journals for the last boots and an encrypted manifest only Limelight can open.
 """
 
 import asyncio
+import re
 import time
 import zipfile
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from . import net
+from . import config, net
 from .errors import SystemcoreError
 
 POLL_S = 1.0
+_JOB_ID = re.compile(r"[A-Za-z0-9-]{1,64}")  # ASCII only: str.isalnum() accepts other scripts
 
 
 def bundle_name(host: str, now: datetime | None = None) -> str:
     stamp = (now or datetime.now()).strftime("%Y%m%d-%H%M%S")
-    return f"support-bundle-{host.replace(':', '_')}-{stamp}.zip"
+    return f"support-bundle-{config.safe_dirname(host)}-{stamp}.zip"
 
 
 def inspect_zip(path: Path) -> dict[str, Any]:
@@ -43,7 +45,7 @@ async def fetch(host: str, dest_dir: Path, *, symptoms: str, include_ds_log: boo
     job = await net.request_json(host, "bundle", "/api/support/generate", method="POST",
                                  body={"symptoms": symptoms, "lastOccurred": "", "includeDsLog": include_ds_log})
     job_id = job.get("jobId") if isinstance(job, dict) else None
-    if not isinstance(job_id, str) or not job_id.replace("-", "").isalnum():
+    if not isinstance(job_id, str) or not _JOB_ID.fullmatch(job_id):
         raise SystemcoreError(f"The support service did not return a job id: {job!r}"[:300])
     state: dict[str, Any] = {}
     while time.monotonic() - started < wait_s:

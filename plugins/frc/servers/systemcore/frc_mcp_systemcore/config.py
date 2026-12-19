@@ -8,6 +8,7 @@ returned by a tool and never asked for in chat.
 
 import contextlib
 import functools
+import re
 from pathlib import Path
 
 from frc_mcp_core.settings import Capability, EnvFile, env_flag, env_number, env_str
@@ -18,6 +19,7 @@ from .errors import SystemcoreError
 DEFAULT_USER = "systemcore"  # the controller's documented default login
 DEFAULT_PASSWORD = "systemcore"
 _REAL_ENV_ONLY = ("SYSTEMCORE_STATE_DIR", "SYSTEMCORE_ENV_FILE")  # where the file is cannot be set by the file
+DRIVER_STATION_PORT = 1740  # its single slot: a connection would push the Driver Station off
 _PORT_NAMES = ("diag", "hwmon", "update", "bundle", "discovery", "ssh", "nt")
 
 
@@ -107,6 +109,11 @@ def download_dir() -> Path:
     return Path(raw).expanduser() if raw else state_dir() / "downloads"
 
 
+def safe_dirname(name: str) -> str:
+    """`name` (a host such as fe80::1%usb0 or [fe80::1]) as one folder or file name that is valid on Windows, Linux and macOS."""
+    return re.sub(r"[^A-Za-z0-9._-]+", "_", name).rstrip(".") or "host"
+
+
 def allow_any_host() -> bool:
     return env_flag("SYSTEMCORE_ALLOW_ANY_HOST", False, SystemcoreError, getenv=get)
 
@@ -133,6 +140,8 @@ def _parse_ports(raw: str) -> dict[str, int]:
         name, _, number = item.partition("=")
         if name.strip() not in _PORT_NAMES or not number.strip().isdigit() or not 1 <= int(number) <= 65535:
             raise SystemcoreError(f"SYSTEMCORE_PORTS has {item.strip()!r}: use name=port with a name from {', '.join(_PORT_NAMES)} and a port from 1 to 65535.")
+        if int(number) == DRIVER_STATION_PORT:
+            raise SystemcoreError(f"SYSTEMCORE_PORTS has {item.strip()!r}: port {DRIVER_STATION_PORT} is the Driver Station's only slot and is never connected to.")
         found[name.strip()] = int(number)
     return found
 

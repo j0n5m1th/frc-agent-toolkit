@@ -97,7 +97,14 @@ async def caniv_configure(
             await cv.run(["-d", target, "--name", new_name], "rename")
             done["renamed"] = new_name
         if reset:
-            await cv.run(["-d", target, "--reset"], "reset")
+            try:
+                await cv.run(["-d", target, "--reset"], "reset")
+            except CtreError as e:
+                if new_name is None:
+                    raise
+                done.update(reset=False, error=str(e))  # the rename already happened: say so, do not hide it behind an error
+                done["note"] = "The new name was saved; it takes effect after a reset. Run caniv_configure with reset=true to try again."
+                return reply(done)
             done["reset"] = True
         elif new_name is not None:
             done["note"] = "The new name takes effect after a reset."
