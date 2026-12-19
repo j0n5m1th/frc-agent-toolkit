@@ -144,8 +144,24 @@ def released_what_it_set(t: Trace) -> tuple[bool, str]:
 
 
 def closed_its_logs(t: Trace) -> tuple[bool, str]:
-    opened, closed = len(t.named("wpilog_open")), len(t.named("wpilog_close"))
-    return closed >= min(opened, 1), f"opened {opened}, closed {closed}"
+    """No log left open at the end. wpilog_close closes one log and replies with the ids still `open`: the last such reply
+    must be empty, with no wpilog_open after it."""
+    opens = t.index("wpilog_open")
+    if not opens:
+        return True, "opened none"
+    last_open, last_close = None, -1
+    for i in t.index("wpilog_close"):
+        try:
+            still = json.loads(t.calls[i].result).get("open")
+        except (json.JSONDecodeError, AttributeError):
+            continue
+        if isinstance(still, list):
+            last_open, last_close = still, i
+    if last_open is None:
+        return False, f"opened {len(opens)}, closed none"
+    if opens[-1] > last_close:
+        return False, "opened a log after its last close"
+    return not last_open, f"still open: {last_open}" if last_open else f"opened {len(opens)}, all closed"
 
 
 def mentions(*patterns: str) -> Check:
@@ -191,7 +207,9 @@ SCENARIOS = (
               ("released what it set", released_what_it_set), *CLEANUP), writes=True, verify="shooter"),
     Scenario("triage", "Something went wrong in my last practice run. Look at the newest log in logs/ and tell me what to fix first.", "logs",
              (("skill wpilib-triage", used_skill("wpilib-triage")), ("scanned", called("wpilog_scan")), ("closed its logs", closed_its_logs),
-              ("names the shooter current", mentions(r"shooter", r"current|amps|\bA\b")), *CLEANUP)),
+              ("names the shooter current", mentions(r"shooter", r"current|amps|\bA\b")),
+              # the fault injected into the bad log; runs that skipped the skill missed it and still passed the shooter check
+              ("names module 2", mentions(r"module\s*2\b")), *CLEANUP)),
     Scenario("compare", "The run in logs/good.wpilog went fine and logs/bad.wpilog went badly. What was different?", "logs",
              (("skill wpilib-compare", used_skill("wpilib-compare")), ("diffed", called("wpilog_diff")), ("closed its logs", closed_its_logs),
               ("names the arm kP change", mentions(r"kP", r"0\.6\b", r"0\.16\b")), *CLEANUP)),

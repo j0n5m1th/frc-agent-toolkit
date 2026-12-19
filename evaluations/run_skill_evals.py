@@ -188,9 +188,12 @@ def tidy_logs(project: Path) -> None:
         os.utime(bad)
 
 
-def run_claude(scenario: Scenario, project: Path, plugin: Path, model: str | None, budget: float) -> Trace:
+def run_claude(scenario: Scenario, project: Path, plugin: Path, model: str | None, budget: float, user_setup: bool) -> Trace:
     allowed = ["Skill", "Agent", "Read", "Grep", "Glob", *(f"mcp__plugin_frc-toolkit_{key}" for key in SERVERS)]
-    argv = ["claude", "-p", "--plugin-dir", str(plugin), "--permission-mode", "dontAsk", "--allowedTools", *allowed,
+    # Without user settings the run sees only this plugin and Claude Code's own skills, as on a student's fresh install, and
+    # not the plugins the person running the evaluation has installed (seen: 195 skills, two of them also named "triage").
+    isolate = [] if user_setup else ["--setting-sources", "project"]
+    argv = ["claude", "-p", "--plugin-dir", str(plugin), *isolate, "--permission-mode", "dontAsk", "--allowedTools", *allowed,
             "--max-budget-usd", str(budget), "--output-format", "stream-json", "--verbose", *(["--model", model] if model else []), scenario.prompt]
     try:
         done = subprocess.run(argv, cwd=project, capture_output=True, text=True, encoding="utf-8", timeout=1200, check=False)  # nosec B603 B607
@@ -242,7 +245,7 @@ async def run_one(scenario: Scenario, project: Path, plugin: Path, args: argpars
             await driving.__aenter__()
             await driving.set({**GOOD_GAINS, "Demo/Script": 1.0, "Demo/Faults": 1.0})
             await tool(driving.nt, "nt4_connection", {"action": "disconnect"})  # its values stay; the model connects on its own
-        trace = await asyncio.to_thread(run_claude, scenario, project, plugin, args.model, args.budget)
+        trace = await asyncio.to_thread(run_claude, scenario, project, plugin, args.model, args.budget, args.user_setup)
     finally:
         if driving is not None:
             await driving.__aexit__(None, None, None)
@@ -267,6 +270,8 @@ async def main() -> int:
     parser.add_argument("--only", nargs="+", choices=[s.name for s in SCENARIOS], help="run only these scenarios")
     parser.add_argument("--repeat", type=int, default=1, help="runs of each scenario (models vary from run to run)")
     parser.add_argument("--model", help="the model for claude -p (default: the CLI's)")
+    parser.add_argument("--user-setup", action="store_true",
+                        help="also load your own installed plugins and settings (a crowded setup), instead of this plugin alone")
     parser.add_argument("--budget", type=float, default=3.0, help="the most one run may cost, in dollars")
     args = parser.parse_args()
     if port_open():

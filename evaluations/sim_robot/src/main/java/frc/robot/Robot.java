@@ -155,12 +155,14 @@ public class Robot extends TimedRobot {
       if (t % 10 < 0.1) {
         try {
           Thread.sleep(60); // a slow loop: the watchdog reports an overrun
+          DataLogManager.log("Warning: Loop time of 0.02s overrun"); // the simulation's console is not in its log
         } catch (InterruptedException e) {
           Thread.currentThread().interrupt();
         }
       }
       if (t > 8 && !reported) {
         DriverStation.reportError("Shooter motor fault: overcurrent on CAN ID 14", false);
+        DataLogManager.log("Error: Shooter motor fault: overcurrent on CAN ID 14");
         reported = true;
       }
     }

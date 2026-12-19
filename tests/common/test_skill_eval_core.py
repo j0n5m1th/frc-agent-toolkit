@@ -84,6 +84,21 @@ def test_answer_and_tool_checks():
     assert not closed_its_logs(opened)[0] and closed_its_logs(Trace())[0]
 
 
+def test_closing_one_of_two_logs_is_not_closing_its_logs():
+    # seen: a triage run opened two logs and closed one; the old count-based check would have passed it
+    log = "mcp__plugin_frc-toolkit_wpilog__"
+    two = [(f"{log}wpilog_open", {"path": "good.wpilog"}, '{"log":"w1"}'), (f"{log}wpilog_open", {"path": "bad.wpilog"}, '{"log":"w2"}')]
+    one_closed = parse_trace(stream(*two, (f"{log}wpilog_close", {}, '{"closed":"w2","open":["w1"]}')))
+    assert closed_its_logs(one_closed) == (False, "still open: ['w1']")
+    both = parse_trace(stream(*two, (f"{log}wpilog_close", {}, '{"closed":"w2","open":["w1"]}'),
+                              (f"{log}wpilog_close", {"log": "w1"}, '{"closed":"w1","open":[]}')))
+    assert closed_its_logs(both)[0]
+    reopened = parse_trace(stream(*two[:1], (f"{log}wpilog_close", {}, '{"closed":"w1","open":[]}'), *two[1:]))
+    assert closed_its_logs(reopened) == (False, "opened a log after its last close")
+    failed_close = parse_trace(stream(*two[:1], (f"{log}wpilog_close", {}, "Error: No open log 'x'")))
+    assert not closed_its_logs(failed_close)[0]
+
+
 def test_a_failed_run_fails_its_grade_and_the_report_counts_each_check():
     tune = next(s for s in SCENARIOS if s.name == "tune_arm")
     good = grade(tune, tuning_trace())
