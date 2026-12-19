@@ -97,6 +97,7 @@ async def test_watch_can_request_all_changes_for_brief_events(client, nt_server)
         "topics": ["/watch/pulse"], "duration_s": 10, "rate_hz": 1,
         "all_changes": True, "reduce": "changes",
     }))
+    await asyncio.sleep(0)  # create_task only schedules the watch; let it start before the first publish
     # The first value must arrive before the rest: one published right as the topic appears can reach the server
     # before it has subscribed the client. rate_hz=1 means this can take about a second.
     pub.set(ntcore.Value.makeBoolean(False))
