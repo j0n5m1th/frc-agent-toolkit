@@ -141,12 +141,13 @@ class Sim:
 def prepare(gradle_from: Path) -> tuple[Path, Path]:
     """The work project (the sim robot plus a Gradle wrapper) and the plugin copy, with its environment synced."""
     project, plugin = WORK / "project", WORK / "plugin"
-    shutil.rmtree(project, ignore_errors=True)
+    for old in (project, plugin):
+        if old.exists():
+            shutil.rmtree(old)  # fails loudly if a shell or editor still has the folder open (Windows)
     shutil.copytree(ROBOT, project)
     for name in ("gradlew", "gradlew.bat"):
         shutil.copy2(gradle_from / name, project / name)
     shutil.copytree(gradle_from / "gradle", project / "gradle")
-    shutil.rmtree(plugin, ignore_errors=True)
     shutil.copytree(ROOT / "plugins" / "frc", plugin, ignore=shutil.ignore_patterns(".venv", "__pycache__", "pytest-output"))
     hooks_file = plugin / "hooks" / "hooks.json"
     hooks = json.loads(hooks_file.read_text(encoding="utf-8"))
