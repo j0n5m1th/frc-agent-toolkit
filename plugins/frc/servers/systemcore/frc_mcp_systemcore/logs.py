@@ -155,7 +155,11 @@ def download(session: Session, host: str, entries: list[Entry], *, paths: list[s
             saved.append({"path": path, "err": f"skipped: {round(entry.size / 1e6, 1)} MB is over the {round(left / 1e6, 1)} MB left of SYSTEMCORE_MAX_DOWNLOAD_MB"})
             continue
         destination = config.download_dir() / config.safe_dirname(host) / path
-        size = session.get(f"{ROOT}/{path}", destination, max_bytes=left)
+        try:
+            size = session.get(f"{ROOT}/{path}", destination, max_bytes=left)
+        except SystemcoreError as problem:  # one file that grew past the budget or does not fit on disk must not lose the ones already saved
+            saved.append({"path": path, "err": str(problem)})
+            continue
         left -= size
         item: dict[str, Any] = {"path": path, "saved": str(destination), "mb": round(size / 1e6, 2)}
         if entry.active:

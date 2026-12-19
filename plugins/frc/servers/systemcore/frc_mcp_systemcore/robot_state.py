@@ -40,7 +40,7 @@ def control_word_sync(host: str, wait_s: float = 3.0) -> dict[str, Any] | None:
                 registry = structs.Registry()
                 registry.add(SCHEMA, bytes(text.getRaw()).decode("utf-8", "replace"))
                 decoded = registry.decode("struct:ControlWord", bytes(value.getRaw()))
-                return decoded if is_complete(decoded) else None
+                return decoded if isinstance(decoded, dict) else None
             time.sleep(0.05)
         return None
     finally:

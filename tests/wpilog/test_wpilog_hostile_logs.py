@@ -556,3 +556,18 @@ def test_the_scan_counts_string_array_alerts_as_messages(tmp_path):
 
     out = scan(alerts_log(tmp_path))["messages"]
     assert out["errors"] == 2 and out["searched"] == ["/SmartDashboard/Alerts/errors"]
+
+
+def test_the_scan_takes_an_alerts_level_from_its_topic_not_from_its_words(tmp_path):
+    """An alert such as 'Front left encoder disconnected' has no error word: it is an error because it is in `.../Alerts/errors`."""
+    from frc_mcp_wpilog.scan_queries import scan
+
+    w = LogWriter()
+    errors = w.start("NT:/SmartDashboard/Alerts/errors", "string[]", "", 0)
+    warnings = w.start("NT:/SmartDashboard/Alerts/warnings", "string[]", "", 0)
+    infos = w.start("NT:/SmartDashboard/Alerts/infos", "string[]", "", 0)
+    w.append(errors, ["Front left encoder disconnected"], S)
+    w.append(warnings, ["Battery is getting old"], S)
+    w.append(infos, ["Autonomous selected"], S)
+    out = scan(LogFile(save(tmp_path, w)))["messages"]
+    assert out["errors"] == 1 and out["warnings"] == 1  # the info alert is neither

@@ -217,3 +217,31 @@ async def test_a_job_id_that_is_not_plain_ascii_is_refused(client, device, job_i
     device.routes[("POST", "/api/support/generate")] = {"jobId": job_id}
     with pytest.raises(ToolError, match="did not return a job id"):
         await call(client, "systemcore_bundle", {"symptoms": "x"})
+
+
+def test_one_file_that_fails_mid_download_keeps_the_files_already_saved(tmp_path):
+    class Failing(FakeSession):
+        def get(self, remote, destination, max_bytes=None):
+            if remote.endswith("b.wpilog"):
+                raise SystemcoreError("grew past the limit while copying")
+            return super().get(remote, destination, max_bytes=max_bytes)
+
+    session = Failing({"a.wpilog": b"a" * 10, "b.wpilog": b"b" * 10, "c.wpilog": b"c" * 10})
+    saved = logs.download(session, "10.0.0.2", logs.list_entries(session), paths=["a.wpilog", "b.wpilog", "c.wpilog"], newest=None, kind=None)
+    assert [("saved" in s) for s in saved] == [True, False, True] and "grew past" in saved[1]["err"]
+    from frc_mcp_systemcore import state
+    assert state.downloaded("10.0.0.2/a.wpilog") == 10 and state.downloaded("10.0.0.2/c.wpilog") == 10  # the saved ones are remembered
+
+
+def test_a_word_that_says_enabled_but_lacks_a_field_still_comes_back_from_the_real_read(monkeypatch):
+    """control_word_sync must hand back what it decoded: the guard blocks on `enabled` first and only then treats a partial word as unknown."""
+    from frc_mcp_wpilib.schema import structs
+
+    fake = FakeRobotProgram()
+    try:
+        monkeypatch.setenv("SYSTEMCORE_PORTS", f"nt={fake.start(enabled=True)}")
+        monkeypatch.setattr(structs.Registry, "decode", lambda self, type_name, raw: {"enabled": True})  # a schema variant without fmsAttached
+        word = robot_state.control_word_sync("127.0.0.1", 5)
+        assert word == {"enabled": True} and robot_state.blockers(word) == ["enabled"]
+    finally:
+        fake.stop()
