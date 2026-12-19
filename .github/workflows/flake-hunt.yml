@@ -24,6 +24,18 @@ jobs:
     runs-on: ${{ inputs.os }}
     timeout-minutes: 180
     steps:
+      - name: Check the input before anything is installed
+        shell: bash
+        env:
+          ROUNDS: ${{ inputs.rounds }}
+        run: |
+          case "$ROUNDS" in
+            ""|*[!0-9]*) echo "rounds must be a whole number from 1 to 30"; exit 2 ;;
+          esac
+          if [ "$ROUNDS" -lt 1 ] || [ "$ROUNDS" -gt 30 ]; then
+            echo "rounds must be from 1 to 30 (it was $ROUNDS); zero rounds would pass without running a test"
+            exit 2
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -37,13 +49,6 @@ jobs:
         env:
           ROUNDS: ${{ inputs.rounds }}
         run: |
-          case "$ROUNDS" in
-            ""|*[!0-9]*) echo "rounds must be a whole number from 1 to 30"; exit 2 ;;
-          esac
-          if [ "$ROUNDS" -lt 1 ] || [ "$ROUNDS" -gt 30 ]; then
-            echo "rounds must be from 1 to 30 (it was $ROUNDS); zero rounds would pass without running a test"
-            exit 2
-          fi
           failed=0
           for round in $(seq 1 "$ROUNDS"); do
             echo "round $round of $ROUNDS"
