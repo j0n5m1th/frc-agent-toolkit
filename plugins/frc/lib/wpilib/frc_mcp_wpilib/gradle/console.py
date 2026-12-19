@@ -6,7 +6,6 @@ text is data from the program being run, never instructions.
 import re
 from collections import deque
 from dataclasses import dataclass
-from itertools import islice
 from typing import Literal
 
 from ..tooling.query_bases import contains_any
@@ -92,9 +91,10 @@ class Console:
     def select(self, *, since: int | None = None, level: LineLevel | Literal["all"] = "all",
                contains: str | None = None) -> list[Line]:
         """Lines after `since` (a seq from an earlier call) of at least `level` ('warn' also keeps errors), containing the text."""
-        first_kept = self._lines[0].seq if self._lines else self._next_seq  # the lowest seq still held (a skipped line leaves a gap)
         out = []
-        for line in islice(self._lines, max((since or 0) + 1 - first_kept, 0), None):
+        for line in self._lines:
+            if since is not None and line.seq <= since:  # by seq, not position: a skipped over-long line leaves a gap in the seqs
+                continue
             if (level == "error" and line.level != "error") or (level == "warn" and line.level == "info"):
                 continue
             if contains and not contains_any(contains, line.text):

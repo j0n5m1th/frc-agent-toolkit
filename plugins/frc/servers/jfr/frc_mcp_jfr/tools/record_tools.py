@@ -41,8 +41,8 @@ async def jfr_record(
     if " " in str(target):
         raise JfrError(f"JFR_DIR may not contain spaces for recording (jcmd cannot take {str(target)!r}); use another folder.")
     await jdk.run("jcmd", [str(pid), "JFR.start", f"name=mcp{pid}", f"settings={settings}", f"duration={seconds}s", f"maxsize={int(config.max_bytes() // 2**20)}M", f"filename={target.as_posix()}", *jdk.NO_SECRET_EVENTS], tool_path=own)
+    recorder.start(target, pid, seconds)  # known from here on, so a cancelled wait still leaves the recording listed as in progress
     if not wait:
-        recorder.start(target, pid, seconds)
         return reply({"file": target.name, "pid": pid, "recording_s": seconds, "hint": f"Recording for {seconds} s. Run your scenario; jfr_list shows when it is done."})
     await asyncio.sleep(seconds)
     deadline = time.monotonic() + _FILE_WAIT_S

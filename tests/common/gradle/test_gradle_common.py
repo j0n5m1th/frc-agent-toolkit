@@ -130,6 +130,23 @@ def test_the_jdk_is_chosen_in_order_and_an_explicit_folder_is_checked(tmp_path, 
     assert select(tmp_path, Oops) == Jdk(install / "2027_alpha7" / "jdk", "WPILib install")
 
 
+@pytest.mark.parametrize("value", ["../x", "..", "2026/../..", "20", "2026\\x", True, ["2026"], "", None, "2026 "])
+def test_a_project_year_that_is_not_a_folder_name_is_ignored(tmp_path, monkeypatch, value):
+    from frc_mcp_wpilib.gradle.jdk import safe_year
+
+    assert safe_year(value) is None
+    monkeypatch.delenv("WPILIB_JAVA_HOME", raising=False)
+    monkeypatch.setenv("WPILIB_HOME", str(tmp_path / "wpilib"))
+    _java_in(tmp_path / "x" / "jdk")  # what "../x" would reach from <wpilib>/<year>/jdk
+    assert select(tmp_path, Oops, prefs={"projectYear": value}) is None
+
+
+def test_real_project_years_are_kept():
+    from frc_mcp_wpilib.gradle.jdk import safe_year
+
+    assert [safe_year(v) for v in ("2026", 2026, "2027_alpha7")] == ["2026", "2026", "2027_alpha7"]
+
+
 def test_flags_are_strict_and_capabilities_name_the_setting(monkeypatch):
     assert env_flag("FLAG_UNSET_XYZ", True, Oops) is True
     monkeypatch.setenv("FLAG_X", " On ")

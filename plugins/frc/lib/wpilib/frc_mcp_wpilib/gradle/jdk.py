@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -32,6 +33,15 @@ class Jdk:
 def describe(jdk: Jdk | None) -> str:
     """The choice in words, for a status line: the JDK and its source, or where Java comes from when none was chosen."""
     return str(jdk) if jdk else FALLBACK
+
+
+_YEAR = re.compile(r"\d{4}(?:_[A-Za-z0-9]+)?")  # "2026", or a pre-release's "2027_alpha7" (the folder name the installer makes)
+
+
+def safe_year(value: Any) -> str | None:
+    """`projectYear` from the preferences as a folder name, or None when it is missing or not shaped like one (it goes into a path, so `..` or `/` must never pass)."""
+    text = str(value) if isinstance(value, (str, int)) and not isinstance(value, bool) else ""
+    return text if _YEAR.fullmatch(text) else None
 
 
 def wpilib_home(year: str | None = None) -> Path:
@@ -78,7 +88,7 @@ def select(project: Path, error: type[WPILibMCPError], prefs: dict[str, Any] | N
         if not _has_java(home):
             raise error(f"{JAVA_HOME_ENV} is {configured!r}, which has no bin/{_JAVA}. Point it at a JDK folder, or unset it.")
         return Jdk(home, JAVA_HOME_ENV)
-    year = (prefs if prefs is not None else read_preferences(project)).get("projectYear")
+    year = safe_year((prefs if prefs is not None else read_preferences(project)).get("projectYear"))
     if year and _has_java(home := wpilib_home(str(year)) / str(year) / "jdk"):
         return Jdk(home, "WPILib install")
     return None

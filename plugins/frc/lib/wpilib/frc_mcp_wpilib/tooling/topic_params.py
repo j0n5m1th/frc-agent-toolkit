@@ -17,7 +17,7 @@ StructFields = Annotated[bool, Field(description="List each struct/protobuf type
 PageLimit = Annotated[int, Field(ge=1, le=500, description="Max groups + topics per page")]
 PageOffset = Annotated[int, Field(ge=0, description="Offset from next_offset")]
 ReduceParam = Annotated[Reduce, Field(description="How to reduce each topic")]
-Threshold = Annotated[float | None, Field(description="Level for edges (booleans default to 0.5); one topic per call if levels differ")]
+Threshold = Annotated[float | None, Field(allow_inf_nan=False, description="Level for edges (booleans default to 0.5); one topic per call if levels differ")]
 MaxSamples = Annotated[int, Field(ge=1, le=500, description="Cap for list results")]
 MaxTopics = Annotated[int, Field(ge=1, le=200, description="Cap on topics returned; the rest are counted in omitted_topics")]
 # The two row caps every listing tool repeats: a small page of entries, or one section/target's worth of rows.
@@ -25,8 +25,8 @@ MaxTopics = Annotated[int, Field(ge=1, le=200, description="Cap on topics return
 Limit = Annotated[int, Field(ge=1, le=100, description="Max entries")]
 # Windows, conditions and listing filters both servers repeat. `since_ms`/`until_ms` say only "ms": each server's time zero is explained once,
 # where it is chosen (wpilog's `align`; NT4's capture start or, with `rel_trigger`, the trigger).
-SinceMs = Annotated[float | None, Field(description="Window start (ms)")]
-UntilMs = Annotated[float | None, Field(description="Window end (ms)")]
+SinceMs = Annotated[float | None, Field(allow_inf_nan=False, description="Window start (ms)")]
+UntilMs = Annotated[float | None, Field(allow_inf_nan=False, description="Window end (ms)")]
 StructField = Annotated[str | None, Field(description="Struct field, e.g. 'vx'")]
 Also = Annotated[list[Condition] | None, Field(max_length=MAX_ALSO, description="More conditions that must hold at the same time, e.g. [{topic:'/Robot/Mode',op:'==',value:'auto'}]")]
 Prefix = Annotated[str, Field(description="Names starting with this, e.g. '/Tunables/'")]

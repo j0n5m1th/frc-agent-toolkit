@@ -23,7 +23,7 @@ from .scan_roles import (
     brownout_choice,
     link_choices,
 )
-from .scan_rows import Row, Window, finite_numbers
+from .scan_rows import Row, Window, finite_numbers, text_lines
 from .swerve import pick_pair
 
 LOW_VOLTS = 10.0  # a resting battery should be higher; a load pulls it down
@@ -128,8 +128,7 @@ def _messages(rows: TopicRows, names: list[str], origin: int) -> tuple[dict[str,
     repeats: Counter[str] = Counter()
     first_text: dict[str, str] = {}
     for name in names:
-        for t, v in rows[name]:
-            text = v if isinstance(v, str) else str(v)
+        for t, text in text_lines(rows[name]):
             low, at = text.lower(), round((t - origin) / US_PER_S, 1)
             if "overrun" in low:
                 overruns.append(at)

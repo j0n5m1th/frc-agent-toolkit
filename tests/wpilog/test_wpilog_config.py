@@ -83,6 +83,18 @@ def test_the_size_limit_is_enforced_and_validated(monkeypatch, tmp_path):
             config.max_log_bytes()
 
 
+def test_the_size_limit_counts_a_driver_station_sessions_two_files_together(monkeypatch, tmp_path):
+    monkeypatch.setenv("WPILOG_DIR", str(tmp_path))
+    touch(tmp_path / "s.dslog", size=700 * 1024)
+    touch(tmp_path / "s.dsevents", size=700 * 1024)
+    monkeypatch.setenv("WPILOG_MAX_MB", "1")
+    for name in ("s.dslog", "s.dsevents"):  # each is under 1 MB, the pair is not
+        with pytest.raises(WPILogError, match="together, over the WPILOG_MAX_MB limit"):
+            config.resolve_log(name)
+    monkeypatch.setenv("WPILOG_MAX_MB", "2")
+    assert config.resolve_log("s.dslog").name == "s.dslog"
+
+
 def test_a_symlink_inside_the_folder_cannot_lead_to_a_file_outside_it(monkeypatch, tmp_path):
     allowed = tmp_path / "allowed"
     outside = touch(tmp_path / "elsewhere" / "secret.wpilog")

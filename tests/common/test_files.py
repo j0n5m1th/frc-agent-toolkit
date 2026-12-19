@@ -102,7 +102,23 @@ def test_a_failure_is_an_oserror_and_cleans_up(tmp_path, monkeypatch):
     monkeypatch.setattr(os, "replace", broken)
     with pytest.raises(OSError, match="denied"):
         write_atomic(target, "new")
-    assert target.read_text(encoding="utf-8") == "keep" and not (tmp_path / "data.json.tmp").exists()
+    assert target.read_text(encoding="utf-8") == "keep" and sorted(p.name for p in tmp_path.iterdir()) == ["data.json"]
+
+
+def test_text_is_written_with_lf_on_every_system(tmp_path):
+    target = tmp_path / "data.json"
+    write_atomic(target, "a\nb\n")
+    assert target.read_bytes() == b"a\nb\n"  # not b"a\r\nb\r\n" on Windows
+
+
+def test_the_temporary_name_is_unique_and_in_the_same_folder(tmp_path, monkeypatch):
+    target = tmp_path / "data.json"
+    seen = []
+    real = os.replace
+    monkeypatch.setattr(os, "replace", lambda src, dst: (seen.append(Path(src)), real(src, dst))[1])
+    write_atomic(target, "one")
+    write_atomic(target, "two")
+    assert len(set(seen)) == 2 and all(p.parent == tmp_path and p.name.endswith(".tmp") for p in seen)
 
 
 def test_write_atomic_is_the_only_temp_and_replace_writer():

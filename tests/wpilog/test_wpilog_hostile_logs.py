@@ -526,3 +526,33 @@ def test_a_log_that_only_grew_still_reads_the_records_it_was_indexed_with(tmp_pa
     assert log.is_current() is False and log.is_replaced() is False
     rows = log.rows(["/big"])["/big"]
     assert len(rows) == count and rows[-1][1] == float(count - 1)
+
+
+def alerts_log(tmp_path):
+    """WPILib Alerts publish the whole current list as `string[]` on every change; 'pump' stays on across three updates."""
+    w = LogWriter()
+    errors = w.start("NT:/SmartDashboard/Alerts/errors", "string[]", "", 0)
+    w.append(errors, [], 0)
+    w.append(errors, ["Motor pump error"], S)
+    w.append(errors, ["Motor pump error", "Encoder error lost"], 2 * S)
+    w.append(errors, ["Motor pump error"], 3 * S)
+    return LogFile(save(tmp_path, w))
+
+
+def test_search_text_reads_string_array_alerts_once_per_new_entry(tmp_path):
+    log = alerts_log(tmp_path)
+    found = queries.search_text(log, None, "error", Range(), 10)  # no topics: the alert topic is found by its name
+    assert found["searched"] == 1
+    assert [(item["t_ms"], item["v"]) for item in found["items"]] == [(1000.0, "Motor pump error"), (2000.0, "Encoder error lost")]
+    assert [i["v"] for i in queries.search_text(log, None, "lost", Range(), 10)["items"]] == ["Encoder error lost"]
+
+
+def test_the_scan_counts_string_array_alerts_as_messages(tmp_path):
+    from frc_mcp_wpilib import scan_rows
+
+    assert scan_rows.text_lines([(1, ["a"]), (2, ["a", "b"]), (3, ["a"]), (4, ["a"]), (5, "plain"), (6, 2.5)]) == [
+        (1, "a"), (2, "b"), (5, "plain"), (6, "2.5")]
+    from frc_mcp_wpilog.scan_queries import scan
+
+    out = scan(alerts_log(tmp_path))["messages"]
+    assert out["errors"] == 2 and out["searched"] == ["/SmartDashboard/Alerts/errors"]
