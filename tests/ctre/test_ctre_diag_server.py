@@ -396,7 +396,9 @@ async def test_signal_values_with_keys_that_are_not_ids_are_ignored(client, fake
     def extra(params):
         status, body = original(params)
         if params.get("action") == "getsignalvalue":
-            body = body.replace(b'"Values": {', b'"Values": {"nonsense": 1, "99999": 1, ')
+            injected = body.replace(b'"Values": {', b'"Values": {"nonsense": 1, "99999": 1, ')
+            assert injected != body, "the fake reply no longer has a spaced Values object: update this test"  # else the test would pass without testing
+            body = injected
         return status, body
 
     monkeypatch.setattr(fake, "reply", extra)

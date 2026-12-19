@@ -192,7 +192,10 @@ async def test_a_cancelled_waiting_record_still_leaves_the_recording_known(rec_d
     _fake_jcmd(monkeypatch, [])
     recorder._pending.clear()
     task = asyncio.create_task(jfr_record(7, 30, wait=True))
-    await asyncio.sleep(0.2)  # JFR.start has run and the call is sleeping through the recording
+    for _ in range(500):  # until JFR.start has run and the call is sleeping through the recording (not a fixed pause: a loaded runner is slower)
+        if recorder._pending:
+            break
+        await asyncio.sleep(0.01)
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task

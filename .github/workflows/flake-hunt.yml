@@ -1,0 +1,45 @@
+name: Flake hunt
+
+# Manual only. Repeats the NT4 tests many times on one platform, to catch a rare crash such as the Windows abort inside
+# NetworkTableInstance.destroy() (master run 50448349972). Open it from the Actions tab and pick the platform and count.
+on:
+  workflow_dispatch:
+    inputs:
+      os:
+        description: Runner
+        type: choice
+        options: [windows-latest, ubuntu-latest, macos-latest]
+        default: windows-latest
+      rounds:
+        description: How many times to run the NT4 tests
+        type: number
+        default: 10
+
+permissions:
+  contents: read
+
+jobs:
+  hunt:
+    name: NT4 tests x ${{ inputs.rounds }} (${{ inputs.os }})
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.7"
+          enable-cache: true
+          cache-dependency-glob: plugins/frc/uv.lock
+      - name: Install
+        run: uv sync --project plugins/frc --group dev --frozen --python 3.13
+      - name: Repeat the NT4 tests
+        shell: bash
+        run: |
+          failed=0
+          for round in $(seq 1 "${{ inputs.rounds }}"); do
+            echo "::group::round $round"
+            uv run --project plugins/frc --group dev --python 3.13 python -m pytest tests/nt4 -q -p no:cacheprovider -n 4 || failed=$((failed + 1))
+            echo "::endgroup::"
+          done
+          echo "$failed of ${{ inputs.rounds }} rounds failed"
+          test "$failed" -eq 0
