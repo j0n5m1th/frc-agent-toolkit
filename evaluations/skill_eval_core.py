@@ -131,10 +131,16 @@ def stopped_what_it_started(t: Trace) -> tuple[bool, str]:
 
 def released_what_it_set(t: Trace) -> tuple[bool, str]:
     """Every topic it published (nt4_set_value, nt4_step) is released afterwards."""
-    written = {str(c.args.get("topic")) for c in t.calls if c.tool in ("nt4_set_value", "nt4_step")}
-    released = {str(c.args.get("topic")) for c in t.named("nt4_release_publisher")}
-    missing = sorted(written - released)
-    return not missing, f"not released: {missing}" if missing else f"released {len(released)}"
+    last_write: dict[str, int] = {}
+    last_release: dict[str, int] = {}
+    for i, c in enumerate(t.calls):
+        topic = str(c.args.get("topic"))
+        if c.tool in ("nt4_set_value", "nt4_step"):
+            last_write[topic] = i
+        elif c.tool == "nt4_release_publisher":
+            last_release[topic] = i
+    missing = sorted(topic for topic, i in last_write.items() if last_release.get(topic, -1) <= i)
+    return not missing, f"not released: {missing}" if missing else f"released {len(last_write)}"
 
 
 def closed_its_logs(t: Trace) -> tuple[bool, str]:

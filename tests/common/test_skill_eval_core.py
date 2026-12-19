@@ -65,6 +65,16 @@ def test_cleanup_checks_catch_a_publisher_left_held_and_a_sim_left_running():
     assert stopped_what_it_started(Trace())[0]  # nothing started, nothing to stop
 
 
+def test_a_topic_published_again_after_release_must_be_released_again():
+    t = parse_trace(stream(
+        (f"{NT4}nt4_set_value", {"topic": "/Tunables/Arm/kP", "value": 0.16}, "{}"),
+        (f"{NT4}nt4_release_publisher", {"topic": "/Tunables/Arm/kP"}, "{}"),
+        (f"{NT4}nt4_set_value", {"topic": "/Tunables/Arm/kP", "value": 0.2}, "{}"),
+    ))
+    ok, detail = released_what_it_set(t)
+    assert not ok and "/Tunables/Arm/kP" in detail
+
+
 def test_answer_and_tool_checks():
     t = tuning_trace()
     assert used_skill("wpilib-tune")(t)[0] and not used_skill("wpilib-live")(t)[0]
