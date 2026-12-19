@@ -13,7 +13,7 @@ Each skill needs the servers in the last column switched on in `/mcp`. If one is
 | `wpilib-build` | It will not build; add a vendor library | `vscode` |
 | `wpilib-deploy` | **You start it.** Deploy to the robot | `vscode` |
 | `wpilib-live` | Read values from the robot or the simulator | `nt4`, `sim` |
-| `wpilib-connect` | I cannot connect to the robot | `nt4` |
+| `wpilib-connect` | I cannot connect to the robot | `nt4` (optional: `sim`, `systemcore`, `vscode`) |
 | `wpilib-prematch` | Are we ready to queue? | `nt4` |
 | `wpilib-tune` | Tune this arm or flywheel | `nt4` |
 | `wpilib-swerve` | Which swerve module is off? | `wpilog` or `nt4` |

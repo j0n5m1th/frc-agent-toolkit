@@ -96,3 +96,13 @@ def check_host(host: str, *, allow_any: bool, setting: str, error: type[Exceptio
     """
     checked_address(host, allow_any=allow_any, setting=setting, error=error, resolve_hint=resolve_hint)
     return host.strip()
+
+
+DRIVER_STATION_PORT = 1740  # the Driver Station's only slot: a connection there would push it off the robot
+
+
+def refuse_driver_station_port(number: int, *, setting: str, error: type[Exception]) -> int:
+    """`number`, or `error` if it is port 1740. One place for the rule, so a server cannot forget it."""
+    if number == DRIVER_STATION_PORT:
+        raise error(f"{setting} has port {DRIVER_STATION_PORT}, the Driver Station's only slot. It is never connected to.")
+    return number

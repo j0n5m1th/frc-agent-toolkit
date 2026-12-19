@@ -13,13 +13,13 @@ from pathlib import Path
 
 from frc_mcp_core.settings import Capability, EnvFile, env_flag, env_number, env_str
 from frc_mcp_core.toolset import Toolset
+from frc_mcp_systemcore_common import hosts
 
 from .errors import SystemcoreError
 
 DEFAULT_USER = "systemcore"  # the controller's documented default login
 DEFAULT_PASSWORD = "systemcore"
 _REAL_ENV_ONLY = ("SYSTEMCORE_STATE_DIR", "SYSTEMCORE_ENV_FILE")  # where the file is cannot be set by the file
-DRIVER_STATION_PORT = 1740  # its single slot: a connection would push the Driver Station off
 _PORT_NAMES = ("diag", "hwmon", "update", "bundle", "discovery", "ssh", "nt")
 
 
@@ -140,9 +140,7 @@ def _parse_ports(raw: str) -> dict[str, int]:
         name, _, number = item.partition("=")
         if name.strip() not in _PORT_NAMES or not number.strip().isdigit() or not 1 <= int(number) <= 65535:
             raise SystemcoreError(f"SYSTEMCORE_PORTS has {item.strip()!r}: use name=port with a name from {', '.join(_PORT_NAMES)} and a port from 1 to 65535.")
-        if int(number) == DRIVER_STATION_PORT:
-            raise SystemcoreError(f"SYSTEMCORE_PORTS has {item.strip()!r}: port {DRIVER_STATION_PORT} is the Driver Station's only slot and is never connected to.")
-        found[name.strip()] = int(number)
+        found[name.strip()] = hosts.refuse_driver_station_port(int(number), setting=f"SYSTEMCORE_PORTS ({item.strip()})", error=SystemcoreError)
     return found
 
 
