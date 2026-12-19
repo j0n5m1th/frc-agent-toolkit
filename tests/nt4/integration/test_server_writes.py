@@ -436,3 +436,17 @@ async def test_a_value_set_just_before_a_release_and_disconnect_still_reaches_th
     await client.call_tool("nt4_release_publisher", {"topic": "/Test/Gain"})
     await client.call_tool("nt4_connection", {"action": "disconnect"})
     assert await wait_until(lambda: sub.get().isValid() and sub.get().value() == 0.7) and robot
+
+
+async def test_the_last_of_several_quick_writes_still_reaches_the_server_before_a_disconnect(client, nt_server):
+    # seen in the skill evaluation: five values set in a row and a disconnect at once lost the last one (ntcore flushes at most every 10 ms)
+    names = [f"/Test/Quick{k}" for k in range(5)]
+    robot = [nt_server.getTopic(n).genericPublish("double") for n in names]  # the robot's own entries keep the topics alive
+    for pub in robot:
+        pub.setDefault(ntcore.Value.makeDouble(0.0))
+    await wait_for_client_sync(nt_server)
+    subs = [nt_server.getTopic(n).genericSubscribe() for n in names]
+    for k, name in enumerate(names):
+        await client.call_tool("nt4_set_value", {"topic": name, "value": k + 1.0, "type_str": "double"})
+    await client.call_tool("nt4_connection", {"action": "disconnect"})
+    assert await wait_until(lambda: all(s.get().isValid() and s.get().value() == k + 1.0 for k, s in enumerate(subs)))

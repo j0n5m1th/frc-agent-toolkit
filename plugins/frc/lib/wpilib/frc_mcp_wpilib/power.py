@@ -33,7 +33,8 @@ BROWNOUT_DEFAULT_V = 6.0  # the Systemcore's nominal setting (vendor specificati
 BROWNOUT_LEAVES = ("brownoutvoltage",)
 DEFAULT_BASIS = "default: the Systemcore's nominal setting, which is configurable"
 ARRAY_LEAVES = ("channelcurrent",)  # a double[] with one number per power distribution channel
-CURRENT_LEAVES = ("statorcurrent", "supplycurrent", "torquecurrent", "outputcurrent", "currentamps")  # one device's current, in amps
+CURRENT_LEAVES = ("statorcurrent", "supplycurrent", "torquecurrent", "outputcurrent")  # one device's current, in amps
+CURRENT_SUFFIX = "currentamps"  # AdvantageKit's templates: SupplyCurrentAmps, DriveCurrentAmps, TurnCurrentAmps (seen in real logs)
 CHANNEL_LEAF = re.compile(r"chan(\d+)$")  # a WPILib power distribution sendable's `Chan<N>`
 MAX_LISTED = 8  # devices in the peak list
 MAX_AT_LOW = 5  # devices listed for the moment the battery was lowest
@@ -70,7 +71,7 @@ def current_sources(visible: Sequence[ScanTopic], given: Sequence[str] = (), kno
     chosen = []
     for t in visible:
         leaf, parents = leaf_and_parents(t.name)
-        if (t.type_str in NUMBER_ARRAYS and leaf in ARRAY_LEAVES) or (t.is_numeric and (leaf in CURRENT_LEAVES or (CHANNEL_LEAF.match(leaf) and any(p.startswith("powerdistribution") for p in parents)))):
+        if (t.type_str in NUMBER_ARRAYS and leaf in ARRAY_LEAVES) or (t.is_numeric and (leaf in CURRENT_LEAVES or leaf.endswith(CURRENT_SUFFIX) or (CHANNEL_LEAF.match(leaf) and any(p.startswith("powerdistribution") for p in parents)))):
             chosen.append(t)
     named = [t for t in visible if t not in chosen and (t.is_numeric or t.type_str in NUMBER_ARRAYS) and any(w in t.name.lower() for w in ("current", "amps"))]
     return CurrentSources(chosen, "convention", [t.name for t in by_updates(named)[:MAX_CANDIDATES]] if not chosen else [])
@@ -216,7 +217,8 @@ def run_power(plan: PowerPlan, rows: Mapping[str, Sequence[Row]], windows: Seque
     else:  # battery_v_then is empty without one: say why, so it is not read as "no sag"
         out["battery"] = {"checked": False, "why": "no topic follows a battery name; pass battery=<topic>",
                           **({"candidates": plan.battery.others} if plan.battery.others else {})}
-    out["currents"] = {"chosen_by": plan.sources.by, "topics": [t.name for t in plan.sources.topics]}
+    out["currents"] = {"chosen_by": plan.sources.by, "topics": [t.name for t in plan.sources.topics],
+                       **({"candidates": plan.sources.candidates, "hint": "named like a current but not used; pass currents=[...]"} if plan.sources.candidates else {})}
     if any("channel" in r for r in out["top_current"]) and not labels:
         out["hint"] = "channels are numbers: the robot can publish a PdhChannels map so they show device names (docs/ROBOT_INFO.md)"
     return out

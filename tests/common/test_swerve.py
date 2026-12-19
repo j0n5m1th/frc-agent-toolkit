@@ -6,13 +6,18 @@ import struct
 import pytest
 
 from frc_mcp_wpilib.swerve import (
-    STATE_TYPE,
+    STATE_TYPES,
+    ModuleState,
     NothingToCompare,
     analyze,
     decode_states,
     lagging,
     pick_pair,
+    same_motion,
 )
+from frc_mcp_wpilib.tracking import turn_deg
+
+STATE_TYPE, VELOCITY_TYPE = STATE_TYPES  # 2026 and 2027 names of the same struct
 
 S = 1_000_000
 
@@ -93,3 +98,19 @@ def test_the_lag_rule_needs_three_modules_a_big_error_and_twice_the_typical():
     assert lagging(modules(0.05, 0.05, 0.05, 0.2)) == []  # twice the typical but under the floor
     assert lagging(modules(0.5, 0.5, 0.5, 0.6)) == []  # above the floor but not twice the typical
     assert lagging(modules(0.05, 1.0)) == []  # two modules: no typical one
+
+
+def test_the_2027_type_and_an_advantagekit_2027_drivetrain_pair_are_found():
+    # seen in a real 2027 AdvantageKit log: struct:SwerveModuleVelocity[] under /RealOutputs/Drivetrain, which found nothing before
+    pair = pick_pair({"/RealOutputs/Drivetrain/ModuleStates": VELOCITY_TYPE, "/RealOutputs/Drivetrain/ModuleTargets": VELOCITY_TYPE,
+                      "/RealOutputs/Drivetrain/ModulePositions": "struct:SwerveModulePosition[]"})
+    assert pair.measured == "/RealOutputs/Drivetrain/ModuleStates" and pair.setpoint == "/RealOutputs/Drivetrain/ModuleTargets"
+    assert pair.how == "convention"
+
+
+def test_a_module_flipped_by_the_optimizer_is_not_counted_as_off():
+    # +2 m/s at 0 deg moves the same way as -2 m/s at 180 deg; seen in a real log as 180 deg and 4 m/s "errors" on every module
+    flipped = same_motion(ModuleState(2.0, 0.0), ModuleState(-2.0, math.pi))
+    assert flipped.speed == pytest.approx(-2.0) and turn_deg(flipped.angle - math.pi) == pytest.approx(0.0)
+    near = same_motion(ModuleState(2.0, 0.1), ModuleState(2.0, 0.0))
+    assert near == ModuleState(2.0, 0.1)  # within 90 degrees: compared as it is

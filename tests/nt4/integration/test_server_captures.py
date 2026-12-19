@@ -73,9 +73,10 @@ async def test_default_rate_limits_updates(client, nt_server):
 
 async def test_watch_can_request_all_changes_for_brief_events(client, nt_server):
     pub = nt_server.getTopic("/watch/pulse").genericPublish("boolean", ntcore.PubSubOptions(sendAll=True))
-    # The waits below add up to 8.5 s. The watch has to still be running when the last one finishes.
+    # rate_hz=1 means the server sends to this client about once a second, so each value can take ~1 s to arrive.
+    # The waits below add up to 13 s. The watch has to still be running when the last one finishes.
     watch = asyncio.create_task(client.call_tool("nt4_watch", {
-        "topics": ["/watch/pulse"], "duration_s": 12, "rate_hz": 1,
+        "topics": ["/watch/pulse"], "duration_s": 16, "rate_hz": 1,
         "all_changes": True, "reduce": "changes",
     }))
 
@@ -98,13 +99,13 @@ async def test_watch_can_request_all_changes_for_brief_events(client, nt_server)
     assert await wait_until(synced, timeout=4)
     pub.set(ntcore.Value.makeBoolean(False))
     nt_server.flush()
-    assert await wait_until(lambda: reliable()[:1] == [False], timeout=1.5)
+    assert await wait_until(lambda: reliable()[:1] == [False], timeout=3)
     pub.set(ntcore.Value.makeBoolean(True))
     nt_server.flush()
-    assert await wait_until(lambda: reliable() == [False, True], timeout=1.5)
+    assert await wait_until(lambda: reliable() == [False, True], timeout=3)
     pub.set(ntcore.Value.makeBoolean(False))
     nt_server.flush()
-    assert await wait_until(lambda: reliable() == [False, True, False], timeout=1.5)
+    assert await wait_until(lambda: reliable() == [False, True, False], timeout=3)
     result = j(await watch)
     assert result["sampling"]["mode"] == "all_changes"
     assert result["data"]["/watch/pulse"]["v"] == [False, True, False]

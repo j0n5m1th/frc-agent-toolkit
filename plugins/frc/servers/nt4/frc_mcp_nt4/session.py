@@ -7,6 +7,7 @@ connection: docs/ARCHITECTURE_SERVERS.md.
 
 import asyncio
 import logging
+import math
 import time
 from collections.abc import AsyncIterator, Iterable, Sequence
 from contextlib import asynccontextmanager
@@ -41,6 +42,7 @@ from .gate import OperationGate
 RECONNECT_WAIT_S = 3.0  # how long a tool waits for ntcore to reconnect before reporting the loss
 AUTO_CONNECT_TIMEOUT_S = 5.0  # connect timeout for the lazy NT4_HOST connection
 MAX_CAPTURES = 5  # oldest stopped capture is evicted first
+FLUSH_LIMIT_S = 0.01  # ntcore sends at most once per this long on flush(); a second flush sooner is ignored
 _log = logging.getLogger(__name__)
 
 
@@ -73,6 +75,7 @@ class NT4Session:
         self._meta_ready: dict[str, asyncio.Event] = {}  # per `$` prefix: set once its announce grace has elapsed
         self._schemas: list[Any] = []  # keeps struct schema subscription + listener alive
         self._publishers = PublisherRegistry()  # our publishers, their TTL timers/deadlines, and ghost topics
+        self._last_write = -math.inf  # time.monotonic() of our last write, so a disconnect right after it can wait for it to be sent
         self.capture_registry = CaptureRegistry()  # our background captures, their ids and duration budgets
         self._idle: asyncio.TimerHandle | None = None
         self._gate = OperationGate()  # transition lock, idle event, active-operation counter
@@ -236,7 +239,7 @@ class NT4Session:
             self._idle.cancel()
             self._idle = None
         if self._inst is not None:
-            self._inst.flush()  # send anything written just before; destroying the instance drops what is still queued
+            self._send_recent_writes(self._inst)
             self.capture_registry.close()
             self._publishers.close()
             self._discovery = None
@@ -248,6 +251,18 @@ class NT4Session:
             schema_state.forget()
             ntcore.NetworkTableInstance.destroy(self._inst)
             self._inst = None
+
+    def _send_recent_writes(self, inst: ntcore.NetworkTableInstance) -> None:
+        """Destroying the instance drops what is still queued, and ntcore ignores a flush within FLUSH_LIMIT_S of the last one: seen
+        in the skill evaluation, the last of five quick writes before a disconnect was lost about half the time. Right after a write,
+        wait out the limit, flush, and give the network thread a moment to send (at most about 0.1 s, and only then)."""
+        since = time.monotonic() - self._last_write
+        if since < FLUSH_LIMIT_S * 5:
+            time.sleep(max(0.0, FLUSH_LIMIT_S * 2 - since))
+            inst.flush()
+            time.sleep(FLUSH_LIMIT_S * 5)
+        else:
+            inst.flush()
 
     def status(self) -> dict[str, Any]:
         try:
@@ -333,7 +348,9 @@ class NT4Session:
     def set_value(self, name: str, value: Any, type_str: str | None,
                   options: PublishOptions | None = None) -> SetResult:
         """Publish `value` and/or change topic properties (option semantics: `writer.set_value`); raises NT4Error."""
-        return writer.set_value(self.inst, self._publishers, name, value, type_str, options or PublishOptions(), self.port)
+        result = writer.set_value(self.inst, self._publishers, name, value, type_str, options or PublishOptions(), self.port)
+        self._last_write = time.monotonic()
+        return result
 
     def clock_synchronized(self) -> bool:
         """True once the NT4 clocks have synchronized, so server-time ages are meaningful."""
@@ -348,7 +365,9 @@ class NT4Session:
 
     def unpublish(self, name: str) -> bool:
         """Release our publisher for `name`; True if we held one (raises NT4Error). A retained or persistent topic stays listable."""
-        return writer.unpublish(self.inst, self._publishers, name, self.port)
+        released = writer.unpublish(self.inst, self._publishers, name, self.port)
+        self._last_write = time.monotonic()
+        return released
 
     # -- captures -----------------------------------------------------------
     def capture_start(self, spec: CaptureSpec, *, log: bool) -> Capture:

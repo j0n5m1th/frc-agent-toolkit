@@ -78,7 +78,8 @@ def temp_replace_writers(path: Path) -> list[str]:
 
 def _python_sources() -> list[Path]:
     roots = [ROOT / name for name in ("plugins", "evaluations", "tests", "functional_tests")]
-    return [path for root in roots for path in root.rglob("*.py") if "__pycache__" not in path.parts and ".venv" not in path.parts]
+    skipped = {"__pycache__", ".venv", ".skill_eval_work"}  # the last: the skill evaluation's git-ignored copy of the plugin
+    return [path for root in roots for path in root.rglob("*.py") if not skipped & set(path.parts)]
 
 
 def test_text_and_bytes_replace_the_file_and_leave_no_temporary(tmp_path):

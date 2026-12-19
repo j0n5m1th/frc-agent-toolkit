@@ -379,3 +379,19 @@ def test_a_release_and_a_disconnect_send_what_is_queued_first(monkeypatch):
     monkeypatch.setattr("frc_mcp_nt4.session.ntcore.NetworkTableInstance.destroy", lambda i: calls.append("destroy"))
     s.disconnect()
     assert calls == ["flush", "flush", "destroy"]
+
+
+def test_a_disconnect_right_after_a_write_waits_out_the_flush_limit_and_one_later_does_not(monkeypatch):
+    # seen in the skill evaluation: ntcore ignores a flush within 10 ms of the last, so the last of several quick writes was lost
+    from frc_mcp_nt4 import session as session_module
+
+    slept, calls = [], []
+    monkeypatch.setattr(session_module.time, "sleep", slept.append)
+    monkeypatch.setattr("frc_mcp_nt4.session.ntcore.NetworkTableInstance.destroy", lambda i: calls.append("destroy"))
+    for recent in (True, False):
+        slept.clear()
+        s = NT4Session()
+        attach_fake_instance(s, SimpleNamespace(flush=lambda: calls.append("flush")))
+        s._last_write = session_module.time.monotonic() - (0 if recent else 10)
+        s.disconnect()
+        assert bool(slept) is recent and calls[-2:] == ["flush", "destroy"]

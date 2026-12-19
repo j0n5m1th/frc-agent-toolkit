@@ -1,6 +1,6 @@
 ---
 name: wpilib-triage
-description: Turn a match or practice log into a short report of what went wrong and what to fix first. Use after a match, "why did auto fail" or "what broke".
+description: Turn a match or practice log into a report of what broke and what to fix first. Use after a match or practice run, "what should we fix" or "why did auto fail".
 ---
 
 Needs `wpilog`; if tools are missing, say which to switch back on in `/mcp`, then stop.

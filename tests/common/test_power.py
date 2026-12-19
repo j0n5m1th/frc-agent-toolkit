@@ -110,3 +110,12 @@ def test_without_a_battery_topic_the_reply_says_so_and_lists_candidates():
     out = run_power(plan, rows, [], 0)
     assert out["battery"]["checked"] is False and out["battery"]["candidates"] == ["/Robot/BatteryVolts"]
     assert out["top_current"][0]["battery_v_then"] is None
+
+
+def test_advantagekit_current_names_are_a_convention_and_look_alikes_reach_the_reply():
+    # seen in real AdvantageKit logs: DriveCurrentAmps and SupplyCurrentAmps were not read, and the candidates never reached the reply
+    found = current_sources([topic("/Drive/Module0/DriveCurrentAmps"), topic("/Shooter/Flywheel/SupplyCurrentAmps"), topic("/Shooter/CurrentLimitAmps")])
+    assert [t.name for t in found.topics] == ["/Drive/Module0/DriveCurrentAmps", "/Shooter/Flywheel/SupplyCurrentAmps"]
+    visible = [topic("/Arm/MotorAmpsDraw"), topic("/SystemStats/BatteryVoltage")]
+    out = run_power(plan_power(visible, {t.name: t for t in visible}), {"/Arm/MotorAmpsDraw": [(0, 1.0)], "/SystemStats/BatteryVoltage": [(0, 12.0), (S, 11.0)]}, [], 0)
+    assert out["currents"]["candidates"] == ["/Arm/MotorAmpsDraw"] and "currents=" in out["currents"]["hint"]

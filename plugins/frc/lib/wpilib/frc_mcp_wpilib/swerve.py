@@ -5,10 +5,12 @@ compares the two per module and says which module lags the others. It works on r
 came from a log or from a live capture, and it knows nothing about either server.
 
 The two arrays are found only by a logging convention, never by a suggestive name: AdvantageKit's `SwerveStates/Measured` with `SetpointsOptimized`
-(or `Setpoints`), and CTRE's `DriveState/ModuleStates` with `ModuleTargets`. Anything else is listed as an "other" array, or named by the caller.
-The layout read is WPILib's `SwerveModuleState`: a double speed, then a double angle in radians, 16 bytes per module.
+(or `Setpoints`), CTRE's `DriveState/ModuleStates` with `ModuleTargets`, and a 2027 AdvantageKit project's `Drivetrain/ModuleStates` with
+`ModuleTargets`. Anything else is listed as an "other" array, or named by the caller. The layout read is WPILib's `SwerveModuleState`
+(2027: `SwerveModuleVelocity`, the same fields): a double speed, then a double angle in radians, 16 bytes per module.
 """
 
+import math
 import struct
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
@@ -26,9 +28,12 @@ from .tracking import (
     turn_deg,
 )
 
-STATE_TYPE = "struct:SwerveModuleState[]"
+# WPILib 2027 renamed SwerveModuleState to SwerveModuleVelocity with the same two fields (seen in a 2027 AdvantageKit log: schema
+# "double velocity;Rotation2d angle"), so both are read the same way
+STATE_TYPES = ("struct:SwerveModuleState[]", "struct:SwerveModuleVelocity[]")
 # (parent folder, measured leaf, setpoint leaves in order of preference), all lower case
-CONVENTIONS = (("swervestates", "measured", ("setpointsoptimized", "setpoints")), ("drivestate", "modulestates", ("moduletargets",)))
+CONVENTIONS = (("swervestates", "measured", ("setpointsoptimized", "setpoints")), ("drivestate", "modulestates", ("moduletargets",)),
+               ("drivetrain", "modulestates", ("moduletargets",)))  # the last: a 2027 AdvantageKit project's Drivetrain/ModuleStates, seen in a real log
 MODULE_BYTES = 16  # a double speed and a double angle
 MAX_OTHERS = 3
 MODULE_ORDER = "counted from 0 in the order the robot logs them; CTRE's and AdvantageKit's templates use front-left, front-right, back-left, back-right (their docs, not checked on a robot)"
@@ -51,7 +56,7 @@ class Pair(NamedTuple):
 def pick_pair(types: Mapping[str, str], measured: str | None = None, setpoint: str | None = None) -> Pair:
     """The measured and commanded arrays among the topics (`name -> type`): the ones named by the caller, else a convention above, else none.
     The other `SwerveModuleState[]` topics come back as `others`: a log with CTRE's and AdvantageKit's arrays, or a replay's, has more than one pair."""
-    states = sorted(name for name, type_str in types.items() if type_str == STATE_TYPE)
+    states = sorted(name for name, type_str in types.items() if type_str in STATE_TYPES)
 
     def pair(m: str | None, s: str | None, how: str) -> Pair:
         return Pair(m, s, how, [n for n in states if n not in (m, s)][:MAX_OTHERS])
@@ -75,6 +80,14 @@ def decode_states(raw: Any) -> list[ModuleState]:
     return [ModuleState(speed, angle) for speed, angle in struct.iter_unpack("<dd", bytes(raw))]
 
 
+def same_motion(measured: ModuleState, command: ModuleState) -> ModuleState:
+    """The measured state turned to face the command: a module at +v and angle a moves the same way as one at -v and a + 180 degrees, and
+    WPILib's optimizer flips modules that way, so a flipped module is not 180 degrees and 2v off (seen in a real AdvantageKit log)."""
+    if turn_deg(measured.angle - command.angle) > 90:
+        return ModuleState(-measured.speed, measured.angle + math.pi)
+    return measured
+
+
 def analyze(measured: Samples, setpoint: Samples, windows: Sequence[Window], origin_us: int) -> dict[str, Any]:
     """Per module: how far its speed and angle were from the command, over the windows. The command is the last setpoint at or before each measured
     update. Angle is compared only while the module was commanded to move. Raises NothingToCompare when there is nothing to compare."""
@@ -87,6 +100,7 @@ def analyze(measured: Samples, setpoint: Samples, windows: Sequence[Window], ori
         if j != last_j:
             last_j, last_command = j, decode_states(command_raw)
         for k, (m, s) in enumerate(zip(decode_states(raw), last_command, strict=False)):
+            m = same_motion(m, s)
             err = abs(m.speed - s.speed)
             speed_err[k].append(err)
             top_speed[k] = max(top_speed[k], abs(m.speed))
