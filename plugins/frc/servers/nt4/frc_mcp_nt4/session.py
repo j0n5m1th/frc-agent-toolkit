@@ -42,7 +42,6 @@ from .gate import OperationGate
 RECONNECT_WAIT_S = 3.0  # how long a tool waits for ntcore to reconnect before reporting the loss
 AUTO_CONNECT_TIMEOUT_S = 5.0  # connect timeout for the lazy NT4_HOST connection
 MAX_CAPTURES = 5  # oldest stopped capture is evicted first
-FLUSH_LIMIT_S = 0.01  # ntcore sends at most once per this long on flush(); a second flush sooner is ignored
 _log = logging.getLogger(__name__)
 
 
@@ -253,16 +252,8 @@ class NT4Session:
             self._inst = None
 
     def _send_recent_writes(self, inst: ntcore.NetworkTableInstance) -> None:
-        """Destroying the instance drops what is still queued, and ntcore ignores a flush within FLUSH_LIMIT_S of the last one: seen
-        in the skill evaluation, the last of five quick writes before a disconnect was lost about half the time. Right after a write,
-        wait out the limit, flush, and give the network thread a moment to send (at most about 0.1 s, and only then)."""
-        since = time.monotonic() - self._last_write
-        if since < FLUSH_LIMIT_S * 5:
-            time.sleep(max(0.0, FLUSH_LIMIT_S * 2 - since))
-            inst.flush()
-            time.sleep(FLUSH_LIMIT_S * 5)
-        else:
-            inst.flush()
+        """See `writer.flush_recent_writes`: disconnect and unpublish both drop a publisher, so both must send first."""
+        writer.flush_recent_writes(inst, self._last_write)
 
     def status(self) -> dict[str, Any]:
         try:
@@ -365,7 +356,7 @@ class NT4Session:
 
     def unpublish(self, name: str) -> bool:
         """Release our publisher for `name`; True if we held one (raises NT4Error). A retained or persistent topic stays listable."""
-        released = writer.unpublish(self.inst, self._publishers, name, self.port)
+        released = writer.unpublish(self.inst, self._publishers, name, self.port, self._last_write)
         self._last_write = time.monotonic()
         return released
 

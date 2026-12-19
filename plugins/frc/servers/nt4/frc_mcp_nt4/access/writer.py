@@ -6,6 +6,7 @@ connection state. TTL timers run on the event loop and release through `_release
 
 import asyncio
 import logging
+import math
 import time
 from dataclasses import dataclass
 from typing import Any
@@ -26,6 +27,21 @@ from .publishing import (
 )
 
 _log = logging.getLogger(__name__)
+
+FLUSH_LIMIT_S = 0.01  # ntcore sends at most once per this long on flush(); a second flush sooner is ignored
+
+
+def flush_recent_writes(inst: ntcore.NetworkTableInstance, last_write: float) -> None:
+    """Send queued writes. Destroying a publisher (or the instance) drops what is still queued, and ntcore ignores a
+    flush within FLUSH_LIMIT_S of the last one: seen in the skill evaluation, the last of several quick writes was lost.
+    Right after a write, wait out the limit, flush, and give the network thread a moment to send (at most about 0.1 s)."""
+    since = time.monotonic() - last_write
+    if since < FLUSH_LIMIT_S * 5:
+        time.sleep(max(0.0, FLUSH_LIMIT_S * 2 - since))
+        inst.flush()
+        time.sleep(FLUSH_LIMIT_S * 5)
+    else:
+        inst.flush()
 
 
 @dataclass(frozen=True)
@@ -92,13 +108,15 @@ def set_value(inst: ntcore.NetworkTableInstance, publishers: PublisherRegistry, 
     return result
 
 
-def unpublish(inst: ntcore.NetworkTableInstance, publishers: PublisherRegistry, name: str, port: int | None = None) -> bool:
+def unpublish(inst: ntcore.NetworkTableInstance, publishers: PublisherRegistry, name: str, port: int | None = None,
+              last_write: float = -math.inf) -> bool:
     """Release our publisher for `name`; True if we held one.
 
+    `last_write` is `time.monotonic()` of the last publish, so a flush right after a write waits out ntcore's 10 ms limit.
     Raises NT4Error: when writes are disabled or `name` is outside NT4_WRITE_PREFIXES.
     """
     _check_writable(name, port)
-    inst.flush()  # a value set just before must reach the server before our publisher goes
+    flush_recent_writes(inst, last_write)  # a value set just before must reach the server before our publisher goes
     released = _release(inst, publishers, name)
     _log.info("write topic=%s unpublish released=%s", name, released)
     return released

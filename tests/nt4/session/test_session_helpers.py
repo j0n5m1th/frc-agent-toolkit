@@ -395,3 +395,19 @@ def test_a_disconnect_right_after_a_write_waits_out_the_flush_limit_and_one_late
         s._last_write = session_module.time.monotonic() - (0 if recent else 10)
         s.disconnect()
         assert bool(slept) is recent and calls[-2:] == ["flush", "destroy"]
+
+
+@pytest.mark.usefixtures("allow_test_writes")
+def test_a_release_right_after_a_write_waits_out_the_flush_limit_and_one_later_does_not(monkeypatch):
+    # unpublish destroys the publisher, so a flush ignored by the 10 ms limit would drop the last value the same way disconnect did
+    from frc_mcp_nt4.access import writer
+
+    slept = []
+    monkeypatch.setattr(writer.time, "sleep", slept.append)
+    for recent in (True, False):
+        slept.clear()
+        s = NT4Session()
+        attach_fake_instance(s, SimpleNamespace(flush=lambda: None, getTopic=lambda name: _Topic()))
+        s._last_write = writer.time.monotonic() - (0 if recent else 10)
+        s.unpublish("/Test/Gain")
+        assert bool(slept) is recent
