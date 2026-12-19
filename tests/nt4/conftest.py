@@ -8,6 +8,8 @@ source subpackage has a folder of the same name (`access/`, `capture/`, `tools/`
 `evaluations/`).
 """
 
+import gc
+
 import ntcore
 import pytest
 from fastmcp import Client
@@ -39,6 +41,11 @@ def nt_server(tmp_path):
     srv.startServer(persist_filename=str(tmp_path / "nt.json"), listen_address="127.0.0.1", port3=0, port4=PORT)  # NT4 only
     yield srv
     session.disconnect()
+    # A publisher a test left in a reference cycle must go while its instance still exists, and the listener stops
+    # before the instance does. CI on Windows once aborted natively inside destroy() (once in about 3,100 tests; 300
+    # create/destroy rounds did not repeat it locally), so teardown is as gentle as ntcore allows.
+    gc.collect()
+    srv.stopServer()
     ntcore.NetworkTableInstance.destroy(srv)
 
 
