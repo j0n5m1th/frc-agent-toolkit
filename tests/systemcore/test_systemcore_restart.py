@@ -195,3 +195,25 @@ def test_a_missing_robot_program_is_unknown_and_blocks_nothing(monkeypatch):
     monkeypatch.setenv("SYSTEMCORE_PORTS", "nt=9")  # nothing listens here
     assert robot_state.control_word_sync("127.0.0.1", 0.5) is None
     assert robot_state.blockers(None) == [] and robot_state.blockers({"enabled": False, "fmsAttached": False}) == []
+
+
+# ---- a ControlWord without the fields the guard needs is unknown, never safe ----
+
+@pytest.mark.parametrize("tool", ["systemcore_restart_robot_code", "systemcore_reboot"])
+async def test_a_control_word_without_enabled_or_fms_counts_as_unknown(client, shell, robot, allowed, tool):
+    robot.word = {"eStop": False}
+    with pytest.raises(ToolError, match="force=True"):
+        await client.call_tool(tool, {})
+    assert restart.RESTART not in shell.ran and restart.REBOOT not in shell.ran
+    robot.word = {"eStop": False, "enabled": False}  # still missing fmsAttached
+    with pytest.raises(ToolError, match="force=True"):
+        await client.call_tool(tool, {})
+    out = await call(client, tool, {"force": True})
+    assert "forced" in out["robot_state"]
+
+
+async def test_a_partial_control_word_that_says_enabled_still_blocks_even_with_force(client, shell, robot, allowed):
+    robot.word = {"enabled": True}
+    with pytest.raises(ToolError, match="Disable the robot first"):
+        await client.call_tool("systemcore_restart_robot_code", {"force": True})
+    assert shell.ran == []

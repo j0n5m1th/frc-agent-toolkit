@@ -6,6 +6,7 @@ gives each offset). Why edges come first: docs/ARCHITECTURE_NOTES.md.
 """
 
 import bisect
+import math
 import statistics
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
@@ -31,6 +32,7 @@ Method = Literal["auto", "clock", "enable"]
 EDGE_TOLERANCE_US = 250_000  # edges this close after shifting count as the same moment
 CANDIDATE_EDGES = 10  # offsets are tried from this many of the other log's first rising edges (they must match some edge)
 CLOCK_DISAGREE_US = 1_000_000  # clock and edges further apart than this: trust the edges and say so
+MAX_OFFSET_MS = 7 * 24 * 3_600_000  # a manual offset beyond a week is a typo (or a unit mix-up), not a clock difference
 _UNIX_2020_US = 1_577_836_800_000_000  # wall-clock values before 2020 are a clock that was never set
 
 
@@ -265,6 +267,9 @@ def build(view_id: str, parts: dict[str, LogLike], method: Method, offsets_ms: l
     if offsets_ms is not None:
         if len(offsets_ms) != len(ids) - 1:
             raise WPILogError(f"Give one offset per log after the first ({len(ids) - 1}), not {len(offsets_ms)}.")
+        too_far = [ms for ms in offsets_ms if not math.isfinite(ms) or abs(ms) > MAX_OFFSET_MS]
+        if too_far:
+            raise WPILogError(f"An offset must be a number of milliseconds within {MAX_OFFSET_MS / 3_600_000:g} hours either way, not {too_far[0]}.")
         placements += [Placement(i, round(ms * 1000), "manual") for i, ms in zip(ids[1:], offsets_ms, strict=True)]
     else:
         placements += [place(reference, parts[i], i, method) for i in ids[1:]]

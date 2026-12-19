@@ -6,7 +6,6 @@ These are the data the VS Code extension reads and writes (Open Project Informat
 import json
 import logging
 import re
-import shutil
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -99,8 +98,8 @@ def _vendordep_files(folder: Path) -> dict[str, dict[str, Any]]:
 
 def offline_source(project: Path, prefs: dict[str, Any] | None = None) -> Path:
     """The WPILib install's vendordeps folder for this project's year (projectYear in the preferences)."""
-    year = (prefs if prefs is not None else preferences(project)).get("projectYear")
-    return jdk.wpilib_home(str(year) if year else None) / str(year or "") / "vendordeps"
+    year = jdk.safe_year((prefs if prefs is not None else preferences(project)).get("projectYear"))  # it goes into a path
+    return jdk.wpilib_home(year) / (year or "") / "vendordeps"
 
 
 def info(project: Path) -> dict[str, Any]:
@@ -155,7 +154,7 @@ def install_vendordep(project: Path, name: str) -> dict[str, Any]:
     old = installed.get(name, {}).get("version")
     def copy_in() -> None:
         target.parent.mkdir(exist_ok=True)
-        shutil.copyfile(source, target)
+        write_atomic(target, source.read_bytes())  # a half-copied vendordep would break the next build
 
     _file(target, copy_in)
     return {"name": name, "version": new.get("version"), "replaced": old}

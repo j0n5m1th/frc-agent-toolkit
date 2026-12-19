@@ -98,6 +98,8 @@ def test_a_skipped_over_limit_line_still_counts_and_keeps_since_working():
     assert console.total == 3 and console.dropped == 1  # the skipped line counts once, as a line that did not survive
     assert [line.seq for line in console.select()] == [1, 3]  # the gap is kept, so `since` still indexes correctly
     assert [line.seq for line in console.select(since=1)] == [3]
+    assert [line.seq for line in console.select(since=2)] == [3]  # the seq of the skipped line itself: by position this found nothing
+    assert console.select(since=3) == []
 
 
 def test_fold_ignores_numbers_and_keeps_first_seen_order():

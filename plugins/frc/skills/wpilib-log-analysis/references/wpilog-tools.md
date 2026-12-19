@@ -21,6 +21,10 @@ Times are after the first auto unless you pass `align`.
 - **Mechanism slow or jittery:** `wpilog_query reduce=percentiles` or `rate`; `peaks` for the worst moments; `by_mode` to compare auto with teleop.
 - **Lost connection or lag:** `wpilog_scan` link numbers; `wpilog_query` on `/DSLog/PacketLoss` and `/DSLog/TripTimeMS` with `reduce=peaks`.
 - **Loop overruns:** `wpilog_text name_contains=overrun`; `wpilog_when` on the loop-time topic.
+- **Battery sag, big current draws:** `wpilog_power` (low point, top draws, what each drew at the low).
+- **Pose jumps or auto drifts:** `wpilog_pose`. A jump is a lead, not a cause.
+- **Arm, elevator or flywheel not following its goal:** `wpilog_mechanism` (following error, stalls, overshoot, rise time).
+- **Do two signals move together:** `wpilog_correlate`. Moving together is not cause.
 - **What changed since the last match:** `wpilog_diff`; for signals, `compare_with`.
 
 ## Syncing several files

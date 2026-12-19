@@ -115,6 +115,8 @@ class Session:
         if (found := listed(text, rows, wanted)) is None:
             seen = ", ".join(f"{r['serial']} ({r['name']})" if r["name"] else r["serial"] for r in rows) or "none"
             raise CtreError(f"caniv does not list a CANivore {device!r}. It lists: {seen}.")
+        if not _DEVICE.fullmatch(found):  # what caniv printed goes into argv: it must never look like an option or hold odd characters
+            raise CtreError(f"caniv listed {found[:40]!r} for {device!r}, which is not a serial number this server will pass on.")
         return found
 
     async def info(self, device: str | None, full: bool = False) -> dict[str, Any]:

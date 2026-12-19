@@ -14,6 +14,8 @@ from . import config
 from .errors import JfrError
 
 _READ_CHUNK = 1 << 16
+_STDERR_KEEP = 1 << 16  # a failing tool's message is one line; keep this much of stderr and drain the rest
+_JCMD_MAIN = re.compile(r"(?:jdk\.jcmd/)?(?:sun\.tools\.jcmd\.JCmd|jdk\.jcmd\.JCmd)")  # `jcmd -l` lists itself under this main class
 
 
 async def _read_capped(stream: asyncio.StreamReader, limit: int, tool: str) -> bytes:
@@ -26,6 +28,15 @@ async def _read_capped(stream: asyncio.StreamReader, limit: int, tool: str) -> b
         if size > limit:
             raise JfrError(f"`{tool}` printed more than {limit // 2**20} MB. Ask about one event type or a shorter recording, or raise JFR_MAX_OUTPUT_MB.")
     return b"".join(chunks)
+
+
+async def _read_keeping(stream: asyncio.StreamReader, keep: int) -> bytes:
+    """Read `stream` to the end (so the tool never blocks on a full pipe) but hold only the first `keep` bytes."""
+    kept = bytearray()
+    while chunk := await stream.read(_READ_CHUNK):
+        if len(kept) < keep:
+            kept += chunk[:keep - len(kept)]
+    return bytes(kept)
 
 
 async def _stop(proc: asyncio.subprocess.Process) -> None:
@@ -53,7 +64,7 @@ async def run(tool: str, args: list[str], *, tool_path: str | None = None) -> st
         tool_path or config.jdk_tool(tool), *args, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
     if proc.stdout is None or proc.stderr is None:  # both are PIPEd above; explicit so `python -O` keeps the message
         raise JfrError(f"`{tool}` did not give its stdout and stderr pipes.")
-    stderr_read = asyncio.create_task(proc.stderr.read())  # drained alongside stdout, so a chatty tool cannot fill the pipe and stall
+    stderr_read = asyncio.create_task(_read_keeping(proc.stderr, _STDERR_KEEP))  # drained alongside stdout, so a chatty tool cannot fill the pipe and stall
     try:
         async with asyncio.timeout(deadline):
             out = await _read_capped(proc.stdout, limit, tool)
@@ -137,7 +148,7 @@ async def list_jvms(contains: str | None = None) -> list[Jvm]:
     needle = (contains or "").lower()
     for line in (await run("jcmd", ["-l"])).splitlines():
         pid, _, command = line.strip().partition(" ")
-        if not pid.isdigit() or "jdk.jcmd" in command or "JCmd" in command:
+        if not pid.isdigit() or _JCMD_MAIN.fullmatch(command.split(" ", 1)[0]):
             continue
         shown = redact_command(command)  # filtered on what is shown, so a filter cannot probe the hidden arguments
         if needle in shown.lower():

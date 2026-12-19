@@ -9,7 +9,7 @@ Needs `ctre-tools`, plus `ctre-owlet` and `wpilog` for hoot files or `ctre-passe
 1. `owlet_list` (`c` = compliancy each file needs), then `owlet_info` picks the Owlet of exactly that level. None installed: ask first, then the `ctre_install tool=owlet compliancy=N` it names (needs "Allow installing CTRE tools" in `/config`, then reconnect it in `/mcp`, or restart Claude Code).
 2. `owlet_signals` (`name_contains`) before exporting; hoot files hold thousands.
 3. `owlet_convert` only the signals needed, plus `RobotEnable`. Never `all_signals` unless asked (over 1 GB).
-4. The `.wpilog` is written beside the hoot, never overwriting. `wpilog_open` it (in the plugin, only the project folder is readable: ask the user to copy the `.hoot` or `.mid` there), then wpilib-log-analysis.
+4. The `.wpilog` is written beside the hoot, never overwriting. `wpilog_open` it (full path; Claude Code asks the user first), then wpilib-log-analysis.
 5. `pro: true` and a license complaint: tell the user before `unlicensed=true`.
 
 **MIDI to chrp.**

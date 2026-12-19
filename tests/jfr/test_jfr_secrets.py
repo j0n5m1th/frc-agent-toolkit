@@ -182,3 +182,24 @@ def test_every_event_the_tools_read_themselves_is_on_the_allow_list():
     for name in ("jdk.GarbageCollection", "jdk.GCHeapSummary", "jdk.OldObjectSample", "jdk.ObjectAllocationSample", "jdk.ExecutionSample", *analysis.NEAR_EVENTS):
         jdk.refuse_secret_events([name])
     assert not set(jdk.SECRET_EVENTS) & jdk.SAFE_EVENTS
+
+
+async def test_a_cancelled_waiting_record_still_leaves_the_recording_known(rec_dir, monkeypatch):
+    import asyncio
+
+    from frc_mcp_jfr import recorder
+
+    _fake_jcmd(monkeypatch, [])
+    recorder._pending.clear()
+    task = asyncio.create_task(jfr_record(7, 30, wait=True))
+    for _ in range(500):  # until JFR.start has run and the call is sleeping through the recording (not a fixed pause: a loaded runner is slower)
+        if recorder._pending:
+            break
+        await asyncio.sleep(0.01)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    try:
+        assert [p.pid for p in recorder._pending.values()] == [7]
+    finally:
+        recorder._pending.clear()

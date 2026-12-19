@@ -1,6 +1,6 @@
 ---
 name: wpilib-log-analysis
-description: Analyze .wpilog, Driver Station .dslog and converted .hoot logs, synced. Use for what happened in a match, brownouts, lost connection, or comparing logs.
+description: Analyze .wpilog, Driver Station .dslog and converted .hoot logs, synced. Use to look into a log: topics, values, brownouts, lost connection.
 ---
 
 Needs `wpilog`; if tools are missing, say which to switch back on in `/mcp`, then stop.

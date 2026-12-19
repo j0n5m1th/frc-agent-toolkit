@@ -6,7 +6,13 @@ the server started in. `jfr_record` is off until JFR_ALLOW_RECORD=1; reading rec
 import shutil
 from pathlib import Path
 
-from frc_mcp_core.folders import AllowedFolders, check_size, newest_first, walk_folders
+from frc_mcp_core.folders import (
+    AllowedFolders,
+    check_size,
+    expanded,
+    newest_first,
+    walk_folders,
+)
 from frc_mcp_core.settings import (
     Capability,
     env_megabytes,
@@ -87,7 +93,7 @@ def resolve_recording(name: str) -> Path:
     where = ", ".join(str(r) for r in allowed)
     if not name.lower().endswith(SUFFIX):
         raise JfrError(f"Only {SUFFIX} files can be read; {name!r} is not one.")
-    given_name = Path(name).expanduser().name
+    given_name = expanded(name, JfrError).name
     located = FOLDERS.locate(name, lambda: (p for p in find_recordings() if p.name == given_name), roots=allowed)
     matches = set(located.inside)
     if located.outside:

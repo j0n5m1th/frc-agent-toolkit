@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from frc_mcp_wpilib.scan_rows import text_lines
 from frc_mcp_wpilib.tooling.query_bases import contains_any
 
 from .logfile import serialized
@@ -9,12 +10,13 @@ from .loglike import LogLike
 from .timeline import origin_us
 from .windows import Range, _at_ms, _in_range
 
+_TEXT_TYPES = ("string", "string[]")
 _MESSAGE_WORDS = ("message", "console", "log", "error", "warn", "fault", "alert", "events")
 
 
 def text_topics(log: LogLike) -> list[str]:
-    """Where a student's "what went wrong" lives: topics named like messages, else every text topic."""
-    strings = sorted(t.name for t in log.topics.values() if t.type_str == "string" and not t.hidden)
+    """Where a student's "what went wrong" lives: topics named like messages, else every text topic (`string` and `string[]`, which WPILib Alerts use)."""
+    strings = sorted(t.name for t in log.topics.values() if t.type_str in _TEXT_TYPES and not t.hidden)
     messages = [n for n in strings if any(word in n.lower() for word in _MESSAGE_WORDS)]
     return messages or strings
 
@@ -32,8 +34,7 @@ def search_text(log: LogLike, topics: list[str] | None, contains: str | None, wi
     needle = contains or ""
     hits: list[tuple[float, str, str]] = []
     for name, rows in log.rows(names).items():
-        for t, v in rows:
-            text = v if isinstance(v, str) else str(v)  # a name restarted with another type holds both
+        for t, text in text_lines(rows):
             if text.strip() and contains_any(needle, text):  # blank values carry nothing worth listing
                 hits.append((_at_ms(t, origin), name, text))
     hits.sort(key=lambda h: h[0])

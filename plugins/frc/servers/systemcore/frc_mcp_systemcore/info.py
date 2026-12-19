@@ -6,7 +6,7 @@ minutes) and /api/wifi (it returns the access point's passphrase).
 import asyncio
 import contextlib
 import time
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Iterator
 from typing import Any
 
 from . import net, releases, ssh
@@ -123,22 +123,35 @@ async def _diag(host: str, errors: dict[str, str]) -> dict[str, Any]:
     return out
 
 
+@contextlib.contextmanager
+def _unexpected(name: str, errors: dict[str, str]) -> Iterator[None]:
+    """A reply of the wrong shape (a missing key, text where a number goes) becomes that area's `errors` entry instead of failing the whole summary."""
+    try:
+        yield
+    except (KeyError, TypeError, ValueError, AttributeError) as e:
+        errors[name] = f"unexpected reply ({type(e).__name__}: {str(e)[:100]})"
+
+
 async def _hwmon(host: str, errors: dict[str, str]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     if (time_info := await _try("time", net.request_json(host, "hwmon", "/api/time"), errors)) is not None:
-        skew = (time_info["epoch_ms"] / 1000 - time.time()) if isinstance(time_info.get("epoch_ms"), (int, float)) else None
-        out["clock"] = {"ntp_synced": time_info.get("ntp_synced"), "timezone": time_info.get("timezone"),
-                        "skew_s": None if skew is None else round(skew)}
-        out["uptime_s"] = round(time_info.get("uptime_sec", 0))
+        with _unexpected("time", errors):
+            skew = (time_info["epoch_ms"] / 1000 - time.time()) if isinstance(time_info.get("epoch_ms"), (int, float)) else None
+            out["clock"] = {"ntp_synced": time_info.get("ntp_synced"), "timezone": time_info.get("timezone"),
+                            "skew_s": None if skew is None else round(skew)}
+            out["uptime_s"] = round(time_info.get("uptime_sec", 0))
     if (cpu := await _try("cpu", net.request_json(host, "hwmon", "/api/cpu/slices"), errors)) is not None:
-        out["cpu"] = {"cores": cpu.get("ncpu"), "slices": {s["slice"]: s["cpu_pct"] for s in cpu.get("slices", []) if "slice" in s}}
+        with _unexpected("cpu", errors):
+            out["cpu"] = {"cores": cpu.get("ncpu"), "slices": {s["slice"]: s["cpu_pct"] for s in cpu.get("slices", []) if "slice" in s}}
     if (disks := await _try("disk", net.request_json(host, "hwmon", "/api/disk/info"), errors)) is not None:
-        root = next((d for d in disks.get("disks", []) if d.get("mountpoint") == "/"), None)
-        if root:
-            out["disk"] = {"total_gb": round(root["total_bytes"] / 1e9, 1), "free_gb": round(root["available_bytes"] / 1e9, 1),
-                           "used_pct": round(root["utilization_percent"], 1)}
+        with _unexpected("disk", errors):
+            root = next((d for d in disks.get("disks", []) if d.get("mountpoint") == "/"), None)
+            if root:
+                out["disk"] = {"total_gb": round(root["total_bytes"] / 1e9, 1), "free_gb": round(root["available_bytes"] / 1e9, 1),
+                               "used_pct": round(root["utilization_percent"], 1)}
     if (emmc := await _try("emmc", net.request_json(host, "hwmon", "/api/disk/emmchealth"), errors)) is not None:
-        out["emmc"] = {"status": emmc.get("status"), "life_worst": emmc.get("lifeTimeWorst"), "pre_eol": emmc.get("preEol")}
+        with _unexpected("emmc", errors):
+            out["emmc"] = {"status": emmc.get("status"), "life_worst": emmc.get("lifeTimeWorst"), "pre_eol": emmc.get("preEol")}
     return out
 
 
@@ -178,16 +191,20 @@ async def detail(host: str, area: str) -> dict[str, Any]:
         addresses, config_ = await asyncio.gather(  # different services, so they can run together
             _try("addresses", net.request_json(host, "hwmon", "/api/network/addresses"), errors),
             _try("network", net.request_json(host, "diag", "/api/network"), errors))
-        out["hostname"] = (addresses or {}).get("hostname")
-        out["interfaces"] = [{"name": a["ifn"], "ip": a["ip"], "up": a["up"]} for a in (addresses or {}).get("addresses", [])]
+        with _unexpected("addresses", errors):
+            out["hostname"] = (addresses or {}).get("hostname")
+            out["interfaces"] = [{"name": a["ifn"], "ip": a["ip"], "up": a["up"]} for a in (addresses or {}).get("addresses", [])]
         # Settings only: the Wi-Fi access point's passphrase lives in /api/wifi, which is never read.
-        out["configured"] = {name: {k: v for k, v in item.items() if k in ("static_ip", "use_dhcp", "gateway", "netmask", "enabled")}
-                             for name, item in ((config_ or {}).get("interfaces") or {}).items()}
+        with _unexpected("network", errors):
+            out["configured"] = {name: {k: v for k, v in item.items() if k in ("static_ip", "use_dhcp", "gateway", "netmask", "enabled")}
+                                 for name, item in ((config_ or {}).get("interfaces") or {}).items()}
     elif area == "hardware":
         usb = await _try("usb", net.request_json(host, "hwmon", "/api/usb"), errors)
         i2c = await _try("i2c", net.request_json(host, "hwmon", "/api/i2c"), errors)
-        out["usb"] = [f"{d.get('vendor_id')}:{d.get('product_id')} {d.get('description')}" for d in (usb or {}).get("devices", [])]
-        out["i2c"] = [{"bus": b["bus_number"], "devices": b["device_count"]} for b in (i2c or {}).get("buses", [])]
+        with _unexpected("usb", errors):
+            out["usb"] = [f"{d.get('vendor_id')}:{d.get('product_id')} {d.get('description')}" for d in (usb or {}).get("devices", [])]
+        with _unexpected("i2c", errors):
+            out["i2c"] = [{"bus": b["bus_number"], "devices": b["device_count"]} for b in (i2c or {}).get("buses", [])]
     else:
         command = {"services": "systemctl list-units --type=service --state=running --no-legend | awk '{print $1}'",
                    "dmesg": "dmesg | tail -n 60"}[area]

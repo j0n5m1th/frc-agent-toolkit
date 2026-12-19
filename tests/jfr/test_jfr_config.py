@@ -103,3 +103,30 @@ async def test_the_jvm_list_skips_jcmd_itself_and_filters(monkeypatch):
     assert [j.pid for j in await jdk.list_jvms()] == [101, 202]
     assert [j.pid for j in await jdk.list_jvms("ROBOT")] == [101]
     assert [j.command for j in await jdk.list_jvms()] == ["first.robot.Main ...", "org.gradle.launcher.daemon"]
+
+
+async def test_only_jcmds_own_main_class_is_dropped_from_the_jvm_list(monkeypatch):
+    async def fake_run(tool, args, **kwargs):
+        return "1 team.MyJCmdTool\n2 team.Main --jdk.jcmd\n3 sun.tools.jcmd.JCmd -l\n4 jdk.jcmd/sun.tools.jcmd.JCmd -l\n"
+
+    monkeypatch.setattr(jdk, "run", fake_run)
+    assert [j.pid for j in await jdk.list_jvms()] == [1, 2]
+
+
+async def test_a_failing_tool_with_huge_stderr_gives_its_first_line_only():
+    import sys
+
+    code = "import sys; sys.stderr.write('boom\\n' + 'x' * 5_000_000); sys.exit(3)"
+    with pytest.raises(JfrError) as e:
+        await jdk.run("py", ["-c", code], tool_path=sys.executable)
+    assert str(e.value) == "`py` failed: boom."
+
+
+async def test_reading_keeps_only_the_first_bytes_but_drains_the_stream():
+    import asyncio
+
+    stream = asyncio.StreamReader()
+    stream.feed_data(b"a" * 200_000)
+    stream.feed_eof()
+    assert await jdk._read_keeping(stream, 10) == b"a" * 10
+    assert stream.at_eof()

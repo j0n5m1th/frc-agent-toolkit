@@ -362,11 +362,12 @@ class LogFile:
         return False
 
     def _tail(self, count: int) -> bytes:
-        """The last `count` bytes of the file (of the converted bytes for an in-memory log)."""
+        """The last `count` bytes of what was read (of the converted bytes for an in-memory log). A file still being written
+        has grown past that point, so this counts from `_data_bytes`, not from the end of the file."""
         if self._data is not None:
             return bytes(self._data[len(self._data) - count:])
         with self.path.open("rb") as f:
-            f.seek(-count, 2)
+            f.seek(max(0, self._data_bytes - count))
             return f.read(count)
 
     def _keep_schema(self, raw_name: str, rec: DataLogRecord) -> None:

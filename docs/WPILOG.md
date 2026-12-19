@@ -18,6 +18,8 @@ uv run --project plugins/frc frc-mcp demo log --out logs\practice.wpilog
 uv run --project plugins/frc frc-mcp wpilog check logs\practice.wpilog
 ```
 
+`--scenario brownout` makes the same match with a battery sag and a brownout flag at 12 s, so a scan has something to find.
+
 These commands need a clone of this repository (plugin only: use the `uvx` form in [Getting started, step 7](GETTING_STARTED.md#7-the-frc-mcp-command)). `check` runs without an assistant and shows the length, when the robot was enabled (autonomous 2 s to 17 s, teleop 19 s to 29 s) and the busiest topics. 
 
 ### Your own logs

@@ -112,6 +112,25 @@ def test_logs_with_nothing_to_line_up_need_manual_offsets(files):
         sync.build("s1", {"l1": quiet, "l2": load(files[1])}, "auto", [1, 2])
 
 
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), -float("inf"), 1e12])
+def test_a_manual_offset_must_be_a_sane_number_of_milliseconds(files, bad):
+    with pytest.raises(WPILogError, match="within 168 hours"):
+        sync.build("s1", {"l1": load(files[0]), "l2": load(files[1])}, "auto", [bad])
+
+
+@pytest.mark.parametrize("alias", ["SinceMs", "UntilMs", "Threshold"])
+def test_window_and_threshold_floats_refuse_nan_and_infinity(alias):
+    from pydantic import TypeAdapter, ValidationError
+
+    from frc_mcp_wpilib.tooling import topic_params
+
+    ta = TypeAdapter(getattr(topic_params, alias))
+    assert ta.validate_python(2.5) == 2.5 and ta.validate_python(None) is None
+    for bad in (float("nan"), float("inf")):
+        with pytest.raises(ValidationError, match="finite"):
+            ta.validate_python(bad)
+
+
 def test_one_edge_that_fits_two_places_is_ambiguous():
     reference = [sync.Edge(1 * S, True), sync.Edge(2 * S, False), sync.Edge(5 * S, True), sync.Edge(6 * S, False)]
     match = sync.match_edges(reference, [sync.Edge(0, True)])
@@ -158,6 +177,7 @@ async def test_the_sync_tool_lets_one_question_span_files(files):
         assert when["intervals_ms"] == [[2000.0, 2200.0]]  # low battery while the shooter drew 60 A, 2 s into teleop
         with pytest.raises(ToolError, match="Give one offset per log"):
             await call(client, "wpilog_sync", {"logs": ["l1", "l2"], "offsets_ms": []})
+
 
 
 def test_a_mode_flag_logged_before_enabled_still_marks_a_log_that_started_enabled(tmp_path):

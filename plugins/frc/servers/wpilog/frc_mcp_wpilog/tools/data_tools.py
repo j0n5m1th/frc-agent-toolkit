@@ -49,7 +49,7 @@ Names = Annotated[list[str], Field(min_length=1, max_length=50, description="Top
 @tool_errors
 async def wpilog_get_values(
     topics: Topics,
-    at_ms: Annotated[float | None, Field(description="Time (ms after time zero); default: the end of the log")] = None,
+    at_ms: Annotated[float | None, Field(allow_inf_nan=False, description="Time (ms after time zero); default: the end of the log")] = None,
     align: Align = "start",
     fields: Fields = None,
     log: LogId = None,

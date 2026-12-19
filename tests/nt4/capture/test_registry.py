@@ -150,3 +150,21 @@ async def test_watch_frees_its_capture_when_the_query_fails(monkeypatch):
     with pytest.raises(NT4Error, match="bad reduce"):
         await reg.watch(instance(), spec("/a", duration_s=0.05), query("samples"), max_captures=3)
     assert not reg and not reg._timers  # a rejected query still frees the one-shot
+
+
+async def test_a_failed_start_at_the_limit_keeps_the_stopped_capture_it_would_have_evicted():
+    reg = CaptureRegistry()
+    first = reg.start(instance(), spec("/a"), max_captures=1, new_log_path=None)
+    first.stop()
+    broken = instance()
+
+    def refuse(*_args):
+        raise RuntimeError("subscribe failed")
+
+    broken.addListener = refuse
+    broken.addConnectionListener = refuse
+    broken.getTopic = refuse
+    with pytest.raises(RuntimeError):
+        reg.start(broken, spec("/b"), max_captures=1, new_log_path=None)
+    assert reg.all() == [first] and reg.get(first.id) is first  # the user's data is still there
+    assert first.id in reg._timers and not reg._timers[first.id].cancelled()

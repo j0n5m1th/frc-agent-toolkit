@@ -6,7 +6,7 @@ client: nothing is published and port 1740 (the Driver Station's single slot) is
 
 import asyncio
 import time
-from typing import Any
+from typing import Any, TypeGuard
 
 from frc_mcp_wpilib.schema import structs
 
@@ -18,6 +18,11 @@ SCHEMA = "/.schema/struct:ControlWord"
 BLOCKING = ("enabled", "fmsAttached")  # a robot that is enabled, or run by the field, is never restarted from here
 
 
+def is_complete(word: Any) -> TypeGuard[dict[str, Any]]:
+    """A decoded ControlWord that has every BLOCKING field. One without them says nothing about the robot, so it counts as unknown."""
+    return isinstance(word, dict) and all(name in word for name in BLOCKING)
+
+
 def control_word_sync(host: str, wait_s: float = 3.0) -> dict[str, Any] | None:
     """The ControlWord fields (`enabled`, `eStop`, `fmsAttached`, `dsAttached`, ...), or None if they cannot be read within `wait_s`."""
     import ntcore  # here, not at the top: it is only needed when a restart or reboot asks whether the robot is enabled
@@ -25,7 +30,7 @@ def control_word_sync(host: str, wait_s: float = 3.0) -> dict[str, Any] | None:
     instance = ntcore.NetworkTableInstance.create()
     try:
         instance.startClient4(IDENTITY)
-        instance.setServer(host, net.port("nt"))
+        instance.setServer(net.connect_address(host), net.port("nt"))
         word = instance.getTopic(CONTROL_WORD).genericSubscribe()
         schema = instance.getTopic(SCHEMA).genericSubscribe()
         deadline = time.monotonic() + wait_s

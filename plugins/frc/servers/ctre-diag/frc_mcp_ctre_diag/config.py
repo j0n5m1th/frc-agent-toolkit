@@ -7,7 +7,11 @@ Nothing here changes a device: only reads and an LED blink are sent (docs/CTRE_D
 from frc_mcp_core.settings import env_flag, env_number, env_str
 from frc_mcp_core.toolset import Toolset
 from frc_mcp_ctre.errors import CtreError
-from frc_mcp_systemcore_common.hosts import check_host, checked_address
+from frc_mcp_systemcore_common.hosts import (
+    check_host,
+    checked_address,
+    refuse_driver_station_port,
+)
 
 DEFAULT_HOST = "172.30.0.1"
 
@@ -24,7 +28,7 @@ def address(host: str) -> str:
 
 
 def port() -> int:
-    return int(env_number("DIAG_PORT", 1250, 1, 65535, CtreError))
+    return refuse_driver_station_port(int(env_number("DIAG_PORT", 1250, 1, 65535, CtreError)), setting="DIAG_PORT", error=CtreError)
 
 
 def timeout_s() -> float:
