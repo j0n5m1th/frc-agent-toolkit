@@ -141,7 +141,7 @@ public class Robot extends TimedRobot {
       double lag = (bad && i == 2) ? 0.04 : 0.3;
       double gain = (bad && i == 2) ? 0.7 : 1.0;
       modSpeed[i] += lag * (speed * gain - modSpeed[i]);
-      modAngle[i] += lag * (angle - modAngle[i]);
+      modAngle[i] += lag * MathUtil.inputModulus(angle - modAngle[i], -180, 180);
       targets[i] = new SwerveModuleState(speed, Rotation2d.fromDegrees(angle));
       measured[i] = new SwerveModuleState(modSpeed[i], Rotation2d.fromDegrees(modAngle[i]));
     }
