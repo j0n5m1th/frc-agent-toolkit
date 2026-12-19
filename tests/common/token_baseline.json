@@ -4,13 +4,13 @@
    "gates-off": {
     "tools": 18,
     "names": 193,
-    "defs": 4169,
+    "defs": 4239,
     "instructions": 48
    },
    "gates-on": {
-    "tools": 20,
-    "names": 217,
-    "defs": 4589,
+    "tools": 21,
+    "names": 227,
+    "defs": 4839,
     "instructions": 48
    }
   },
@@ -18,13 +18,13 @@
    "gates-off": {
     "tools": 11,
     "names": 115,
-    "defs": 2287,
+    "defs": 2357,
     "instructions": 36
    },
    "gates-on": {
     "tools": 11,
     "names": 115,
-    "defs": 2287,
+    "defs": 2357,
     "instructions": 36
    }
   }
@@ -34,13 +34,13 @@
    "gates-off": {
     "tools": 16,
     "names": 182,
-    "defs": 3868,
+    "defs": 3938,
     "instructions": 62
    },
    "gates-on": {
     "tools": 16,
     "names": 182,
-    "defs": 3868,
+    "defs": 3938,
     "instructions": 62
    }
   },
@@ -48,13 +48,13 @@
    "gates-off": {
     "tools": 9,
     "names": 103,
-    "defs": 2374,
+    "defs": 2444,
     "instructions": 54
    },
    "gates-on": {
     "tools": 9,
     "names": 103,
-    "defs": 2374,
+    "defs": 2444,
     "instructions": 54
    }
   }

@@ -25,7 +25,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "^mcp__plugin_frc-toolkit_[a-z0-9-]+__(caniv_configure|caniv_flash|ctre_install|jfr_live|jfr_record|nt4_release_publisher|nt4_set_value|systemcore_bundle|systemcore_connect|systemcore_disconnect|systemcore_logs_prune|systemcore_provision|systemcore_reboot|systemcore_restart_robot_code|systemcore_ssh_forget|wpilib_deploy|wpilib_set_team|wpilib_vendordep)$",
+        "matcher": "^mcp__plugin_frc-toolkit_[a-z0-9-]+__(caniv_configure|caniv_flash|ctre_install|jfr_live|jfr_record|nt4_release_publisher|nt4_set_value|nt4_step|systemcore_bundle|systemcore_connect|systemcore_disconnect|systemcore_logs_prune|systemcore_provision|systemcore_reboot|systemcore_restart_robot_code|systemcore_ssh_forget|wpilib_deploy|wpilib_set_team|wpilib_vendordep)$",
         "hooks": [
           {
             "type": "command",

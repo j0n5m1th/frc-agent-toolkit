@@ -84,7 +84,8 @@ async def test_the_lagging_module_is_named_with_its_errors_and_the_disabled_time
 async def test_a_window_replaces_the_enabled_default(swerve_log):
     await file_tools.wpilog_open(swerve_log)
     out = text(await data_tools.wpilog_swerve(since_ms=0, until_ms=500))  # before enabling: every module is far off
-    assert out["scope"] == "window" and out["modules"][0]["speed_err_p95_mps"] == pytest.approx(7.0, abs=0.1)
+    # 9 m/s at 143 degrees from the command moves like -9 m/s at 37 degrees: 11 m/s off the commanded 2 m/s
+    assert out["scope"] == "window" and out["modules"][0]["speed_err_p95_mps"] == pytest.approx(11.0, abs=0.1)
 
 
 async def test_ctre_names_are_a_convention_too(log_dir):
@@ -107,7 +108,7 @@ async def test_a_named_topic_must_exist_and_be_a_swerve_array(swerve_log):
     await file_tools.wpilog_open(swerve_log)
     with pytest.raises(Exception, match="not in this log"):
         await data_tools.wpilog_swerve(measured="/No/Such", setpoint=SETPOINT)
-    with pytest.raises(Exception, match="a swerve array is struct:SwerveModuleState"):
+    with pytest.raises(Exception, match="a swerve array is SwerveModuleState"):
         await data_tools.wpilog_swerve(measured="DS:enabled", setpoint=SETPOINT)
 
 
@@ -179,3 +180,16 @@ async def test_a_handful_of_updates_is_not_enough_to_call_a_drivetrain_clean(log
     await file_tools.wpilog_open("short.wpilog")
     out = text(await data_tools.wpilog_swerve())
     assert out["status"] == "no_match" and "at least 10" in out["reason"]
+
+
+async def test_the_scan_points_to_the_swerve_check_when_swerve_arrays_are_logged(swerve_log):
+    # seen on a simulation: a triage that read only the scan never looked at a lagging module
+    await file_tools.wpilog_open("swerve.wpilog")
+    out = text(await data_tools.wpilog_scan())
+    assert MEASURED in out["swerve_logged"] and SETPOINT in out["swerve_logged"]
+
+
+async def test_the_reply_says_how_modules_are_numbered(swerve_log):
+    await file_tools.wpilog_open("swerve.wpilog")
+    out = text(await data_tools.wpilog_swerve())
+    assert "counted from 0" in out["module_order"] and "front-left" in out["module_order"]

@@ -224,6 +224,7 @@ __marimo__/
 
 # evaluation files made from your own robot (they hold its topic names)
 evaluations/last_*
+evaluations/.skill_eval_work/
 
 # pytest temp dirs / fake-robot scratch / desloppify scorecard output
 pytest-output/

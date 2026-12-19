@@ -1,6 +1,6 @@
 ---
 name: wpilib-compare
-description: Compare two matches or practice runs to find what changed. Use for "why did auto work in practice but not in the match" or "what is different between these logs".
+description: Compare two matches or runs to find what changed. Use for "why did auto work in practice but not in the match", "this run was good and that one bad" or "what was different".
 ---
 
 Needs `wpilog`; if tools are missing, say which to switch back on in `/mcp`, then stop.

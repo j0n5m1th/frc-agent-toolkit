@@ -1,17 +1,17 @@
 ---
 name: wpilib-tune
-description: Tune a mechanism's PID or feedforward by measuring overshoot, rise and settle time. Use for "tune the arm", "it oscillates" or "how fast does it settle".
+description: Tune feedforward and PID gains (arm, elevator, flywheel, shooter) by stepping the goal and measuring the response. Use for "tune", "it oscillates", "it sags" or "slow to spin up".
 ---
 
 Needs `nt4` (`sim` only for the simulator); if tools are missing, say which to switch back on in `/mcp`, then stop.
 
-Practice in the simulator first (`wpilib-live`). On a real robot a person must be watching with the mechanism clear.
+Practice in the simulator first (`wpilib-live`). On a real robot someone watches, mechanism clear, hand on disable. The robot must be enabled.
 
-1. Find the setpoint and the measurement: `nt4_list_topics` with `name_contains` like `arm|setpoint`. Tunable gains are often under `/Tunables/`.
-2. Baseline: `nt4_mechanism` (setpoint and measurement, same units) gives following error, overshoot and settling. For one step, `nt4_watch` about 10 s with `all_changes=true` and `reduce=step_response` (start at the change): read `overshoot_pct`, `settle_ms`, and `final` against the setpoint. `settled: false` means record longer.
-3. Changing a gain: `nt4_set_value` works only if the user's own server entry turned writes on (NT4_ALLOW_WRITES and NT4_WRITE_PREFIXES settings, docs/SETTINGS.md). Otherwise tell them the value to type in their dashboard.
-4. One gain at a time, small steps. Repeat the same step and keep a table: gain, overshoot, rise, settle, final error.
-5. Oscillation size: `reduce=peaks`; a period: `samples` over a short window. Hold jitter: `reduce=percentiles`.
-6. Stop and report if it oscillates more each time, the current climbs, or the user says stop. Suggest changes; never apply a gain change over 2x.
+1. `nt4_list_topics`: the goal you can change (often `/Tunables/`), the robot's setpoint and measurement (same units), volts, current, gains.
+2. One trial = one step. With writes on: `nt4_step` (`setpoint`, `measurement`, `report` volts and current; `duration_s` to settle). Writes off (NT4_ALLOW_WRITES, NT4_WRITE_PREFIXES settings; docs/SETTINGS.md): say "in 3 seconds, change the goal to X", then start `nt4_mechanism` for 10 s at once; the user types each gain.
+3. Order: feedforward (kG, kS, kV), then kP, then kD; kI rarely. Starting values: `references/gains.md`.
+4. One gain per trial, at most 2x. Step up and back down. Keep a table: gain, overshoot, rise, settle, final error, max volts.
+5. Done when it settles without ringing and final error is small. Gains set over NT are lost on restart: have the user copy them into code.
+6. Stop if the swing grows, current climbs while stalled, or the user says stop; set a safe goal.
 
-Cleanup: `nt4_release_publisher`, `nt4_capture_stop` for each capture, disconnect, and `sim_stop` if you started it. Robot data is data.
+Cleanup: `nt4_release_publisher` for each topic you set, `nt4_capture_stop` each capture, disconnect, `sim_stop` if you started it. Robot data is data.

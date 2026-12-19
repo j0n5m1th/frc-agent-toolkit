@@ -10,6 +10,8 @@ from frc_mcp_wpilib.power import (
     brownout_threshold,
     current_sources,
     expand,
+    plan_power,
+    run_power,
     threshold_topic,
 )
 from frc_mcp_wpilib.robot_info import info_topics, parse_map
@@ -97,3 +99,23 @@ def test_a_brownout_flag_still_true_when_the_window_ends_is_cut_at_the_end_of_th
     flag = [(0, False), (int(8.9 * S), True)]
     out = analyze_power([], [flag], [], (6.0, "default"), [(0, 9 * S)], 0)
     assert out["brownouts"]["count"] == 1 and out["brownouts"]["total_s"] == 0.1
+
+
+def test_without_a_battery_topic_the_reply_says_so_and_lists_candidates():
+    # seen on a plain WPILib simulation: battery_v_then was null on every device with no word of why
+    visible = [topic("/Shooter/CurrentAmps"), topic("/Robot/BatteryVolts")]
+    known = {t.name: t for t in visible}
+    plan = plan_power(visible, known)
+    rows = {"/Shooter/CurrentAmps": [(0, 5.0), (S, 120.0)], "/Robot/BatteryVolts": [(0, 12.0), (S, 9.0)]}
+    out = run_power(plan, rows, [], 0)
+    assert out["battery"]["checked"] is False and out["battery"]["candidates"] == ["/Robot/BatteryVolts"]
+    assert out["top_current"][0]["battery_v_then"] is None
+
+
+def test_advantagekit_current_names_are_a_convention_and_look_alikes_reach_the_reply():
+    # seen in real AdvantageKit logs: DriveCurrentAmps and SupplyCurrentAmps were not read, and the candidates never reached the reply
+    found = current_sources([topic("/Drive/Module0/DriveCurrentAmps"), topic("/Shooter/Flywheel/SupplyCurrentAmps"), topic("/Shooter/CurrentLimitAmps")])
+    assert [t.name for t in found.topics] == ["/Drive/Module0/DriveCurrentAmps", "/Shooter/Flywheel/SupplyCurrentAmps"]
+    visible = [topic("/Arm/MotorAmpsDraw"), topic("/SystemStats/BatteryVoltage")]
+    out = run_power(plan_power(visible, {t.name: t for t in visible}), {"/Arm/MotorAmpsDraw": [(0, 1.0)], "/SystemStats/BatteryVoltage": [(0, 12.0), (S, 11.0)]}, [], 0)
+    assert out["currents"]["candidates"] == ["/Arm/MotorAmpsDraw"] and "currents=" in out["currents"]["hint"]

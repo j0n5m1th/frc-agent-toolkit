@@ -15,7 +15,7 @@ from . import config
 def server_instructions(core: bool) -> str:
     return (
         "Recorded robot logs (.wpilog, Driver Station): what happened in a match, past values, faults. Live values: use nt4. Read-only; logs under WPILOG_DIR, elsewhere only after you confirm. Start: wpilog_list, wpilog_scan." if core else
-        "Recorded robot logs (.wpilog, Driver Station): what happened in a match, past values, faults; wpilog_diff compares two logs. Live values: use nt4. Read-only; logs under WPILOG_DIR, elsewhere only after you confirm. Start: wpilog_list, wpilog_scan."
+        "Robot logs (.wpilog, Driver Station): what happened in a match, values, faults; wpilog_diff compares two logs. Live: nt4. Read-only; logs under WPILOG_DIR, elsewhere only after you confirm. Start: wpilog_list, wpilog_scan; wpilog_close when done."
     )
 
 

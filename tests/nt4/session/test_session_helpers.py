@@ -181,7 +181,7 @@ class _Topic:
 
 def _session(topic: _Topic) -> NT4Session:
     s = NT4Session()
-    attach_fake_instance(s, SimpleNamespace(getTopic=lambda name: topic, getServerTimeOffset=lambda: None))
+    attach_fake_instance(s, SimpleNamespace(getTopic=lambda name: topic, getServerTimeOffset=lambda: None, flush=lambda: None))
     return s
 
 
@@ -365,3 +365,49 @@ def test_status_before_any_connection_uses_the_configured_default_port(monkeypat
     monkeypatch.setenv("NT4_PORT", "5810")
     s.port = 6810  # stale value left by an earlier connection
     assert s.status()["writes_allowed"] is True
+
+
+@pytest.mark.usefixtures("allow_test_writes")
+def test_a_release_and_a_disconnect_send_what_is_queued_first(monkeypatch):
+    # seen on a simulation: a value set just before a disconnect never reached the robot; release and disconnect flush first
+    calls = []
+    inst = SimpleNamespace(flush=lambda: calls.append("flush"), getTopic=lambda name: _Topic())
+    s = NT4Session()
+    attach_fake_instance(s, inst)
+    s.unpublish("/Test/Gain")
+    assert calls == ["flush"]
+    monkeypatch.setattr("frc_mcp_nt4.session.ntcore.NetworkTableInstance.destroy", lambda i: calls.append("destroy"))
+    s.disconnect()
+    assert calls == ["flush", "flush", "destroy"]
+
+
+def test_a_disconnect_right_after_a_write_waits_out_the_flush_limit_and_one_later_does_not(monkeypatch):
+    # seen in the skill evaluation: ntcore ignores a flush within 10 ms of the last, so the last of several quick writes was lost
+    from frc_mcp_nt4.access import writer
+
+    slept, calls = [], []
+    monkeypatch.setattr(writer.time, "sleep", slept.append)
+    monkeypatch.setattr("frc_mcp_nt4.session.ntcore.NetworkTableInstance.destroy", lambda i: calls.append("destroy"))
+    for recent in (True, False):
+        slept.clear()
+        s = NT4Session()
+        attach_fake_instance(s, SimpleNamespace(flush=lambda: calls.append("flush")))
+        s._last_write = writer.time.monotonic() - (0 if recent else 10)
+        s.disconnect()
+        assert bool(slept) is recent and calls[-2:] == ["flush", "destroy"]
+
+
+@pytest.mark.usefixtures("allow_test_writes")
+def test_a_release_right_after_a_write_waits_out_the_flush_limit_and_one_later_does_not(monkeypatch):
+    # unpublish destroys the publisher, so a flush ignored by the 10 ms limit would drop the last value the same way disconnect did
+    from frc_mcp_nt4.access import writer
+
+    slept = []
+    monkeypatch.setattr(writer.time, "sleep", slept.append)
+    for recent in (True, False):
+        slept.clear()
+        s = NT4Session()
+        attach_fake_instance(s, SimpleNamespace(flush=lambda: None, getTopic=lambda name: _Topic()))
+        s._last_write = writer.time.monotonic() - (0 if recent else 10)
+        s.unpublish("/Test/Gain")
+        assert bool(slept) is recent

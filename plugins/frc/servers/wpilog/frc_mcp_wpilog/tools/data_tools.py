@@ -126,7 +126,7 @@ async def wpilog_diff(
     limit: MaxRows = 50,
     log: LogId = None,
 ) -> ToolResult:
-    """Compare two logs: settings (tunables, constants) that differ: `changed` value, `only_in` one log, `varied_in` (changed during one log). Busy signals are skipped. Answers 'what changed between these matches?'"""
+    """Compare two logs: settings (tunables, constants) that differ: `changed` value, `only_in` one log, `varied_in` (changed during one log), `tuned_in_both` (final values). Busy signals are skipped. Answers 'what changed between these matches?'"""
     picked = logs.pick([logs.resolve(log), other])
     out = await asyncio.to_thread(queries.diff, picked, prefix, name_contains, limit)
     return reply(out, ("changed",))
