@@ -73,12 +73,6 @@ async def test_default_rate_limits_updates(client, nt_server):
 
 async def test_watch_can_request_all_changes_for_brief_events(client, nt_server):
     pub = nt_server.getTopic("/watch/pulse").genericPublish("boolean", ntcore.PubSubOptions(sendAll=True))
-    # rate_hz=1 means the server sends to this client about once a second, so each value can take ~1 s to arrive.
-    # The waits below add up to 13 s. The watch has to still be running when the last one finishes.
-    watch = asyncio.create_task(client.call_tool("nt4_watch", {
-        "topics": ["/watch/pulse"], "duration_s": 16, "rate_hz": 1,
-        "all_changes": True, "reduce": "changes",
-    }))
 
     def reliable() -> list[bool]:
         for cap in session.capture_registry._captures.values():
@@ -90,22 +84,31 @@ async def test_watch_can_request_all_changes_for_brief_events(client, nt_server)
 
     # A changes result leaves out updates from before the NT clock is synchronized. On a busy runner that can be the
     # whole of a short watch, so the reply is {"n": 0} and has no "v". Publish only after the offset exists.
+    # The client fixture is already connected, so this wait can finish before the watch starts and does not eat its window.
     def synced() -> bool:
         try:
             return session.inst.getServerTimeOffset() is not None
         except (AttributeError, NT4Error):
             return False
 
-    assert await wait_until(synced, timeout=4)
+    assert await wait_until(synced, timeout=8)
+    # The first-value wait can take 6 s. The watch has to still be running when the last publish lands.
+    watch = asyncio.create_task(client.call_tool("nt4_watch", {
+        "topics": ["/watch/pulse"], "duration_s": 10, "rate_hz": 1,
+        "all_changes": True, "reduce": "changes",
+    }))
+    await asyncio.sleep(0)  # create_task only schedules the watch; let it start before the first publish
+    # The first value must arrive before the rest: one published right as the topic appears can reach the server
+    # before it has subscribed the client. rate_hz=1 means this can take about a second.
     pub.set(ntcore.Value.makeBoolean(False))
     nt_server.flush()
-    assert await wait_until(lambda: reliable()[:1] == [False], timeout=3)
+    assert await wait_until(lambda: reliable()[:1] == [False], timeout=6)
+    # Then two changes back to back, much faster than rate_hz=1 could carry. A sampled watch would keep only one.
+    # Flush after True so that write leaves before False is set and the two cannot share one publish period.
     pub.set(ntcore.Value.makeBoolean(True))
     nt_server.flush()
-    assert await wait_until(lambda: reliable() == [False, True], timeout=3)
     pub.set(ntcore.Value.makeBoolean(False))
     nt_server.flush()
-    assert await wait_until(lambda: reliable() == [False, True, False], timeout=3)
     result = j(await watch)
     assert result["sampling"]["mode"] == "all_changes"
     assert result["data"]["/watch/pulse"]["v"] == [False, True, False]

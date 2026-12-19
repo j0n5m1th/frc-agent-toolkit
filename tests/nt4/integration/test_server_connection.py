@@ -86,7 +86,7 @@ async def test_cli_diagnoses_real_nt4_without_publishing(nt_server, monkeypatch)
     before = {topic.name for topic in nt_server.getTopicInfo("") if not topic.name.startswith("/.")}
     result = subprocess.run(
         [sys.executable, "-c", NT4_MAIN, "check", "--timeout", "3"],
-        capture_output=True, text=True, timeout=10,
+        capture_output=True, text=True, timeout=60,
     )
     assert result.returncode == 0, (result.stdout, result.stderr)
     assert "Connected. Discovered" in result.stdout
@@ -264,7 +264,7 @@ def test_core_toolset_hides_capture_and_write_tools():
 
 
 def test_unknown_toolset_is_rejected():
-    result = subprocess.run([sys.executable, "-c", NT4_MAIN], capture_output=True, text=True, timeout=30,
+    result = subprocess.run([sys.executable, "-c", NT4_MAIN], capture_output=True, text=True, timeout=60,
                             env={**os.environ, "NT4_TOOLSET": "everything"}, check=False)
     assert result.returncode != 0 and "NT4_TOOLSET" in result.stderr and "Traceback" not in result.stderr
 

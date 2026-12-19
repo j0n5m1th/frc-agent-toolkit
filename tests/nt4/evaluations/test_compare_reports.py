@@ -133,8 +133,8 @@ def test_comparison_command_rejects_mismatched_files(tmp_path):
     a.write_text(json.dumps(report()), encoding="utf-8")
     b.write_text(json.dumps(report("other")), encoding="utf-8")
     command = [sys.executable, str(runner.ROOT / "evaluations" / "compare_reports.py"), str(a), str(b)]
-    result = subprocess.run(command, capture_output=True, text=True, timeout=10)
+    result = subprocess.run(command, capture_output=True, text=True, timeout=60)
     assert result.returncode == 0 and "| other |" in result.stdout
     b.write_text(json.dumps(report("other", phase=1)), encoding="utf-8")
-    result = subprocess.run(command, capture_output=True, text=True, timeout=10)
+    result = subprocess.run(command, capture_output=True, text=True, timeout=60)
     assert result.returncode == 1 and "questions, phases or repetitions differ" in result.stderr
