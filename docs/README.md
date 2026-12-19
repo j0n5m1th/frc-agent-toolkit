@@ -7,6 +7,7 @@ Start with [Getting started](GETTING_STARTED.md). Each guide is short on purpose
 | Guide | What it covers |
 |---|---|
 | [Getting started](GETTING_STARTED.md) | Install, add the plugin, try the demos, connect a robot |
+| [Skills](SKILLS.md) | Every skill, what to ask it, and the servers it needs |
 | [Log server](WPILOG.md) · [more](WPILOG_ADVANCED.md) | Questions about a recorded match; several logs, Driver Station logs, limits |
 | [Live server](NT4.md) · [more](NT4_ADVANCED.md) | What the robot is doing now (NetworkTables); captures, writing, troubleshooting |
 | [Robot info](ROBOT_INFO.md) | Publish names for your hardware so the checks can use them |
