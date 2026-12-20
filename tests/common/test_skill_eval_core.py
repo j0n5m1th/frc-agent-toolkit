@@ -142,6 +142,7 @@ def test_the_connect_check_needs_a_host_not_the_word_simulation():
     assert not check(Trace(answer="nt4_status mentioned frc::DriverStation with no address."))[0]
     assert not check(Trace(answer="The error came from std::runtime_error."))[0]
     assert not check(Trace(answer="The error came from dead::beef, no address given."))[0]
+    assert not check(Trace(answer="dead::beef failed, then tried port 5810."))[0]
     assert check(Trace(answer="I tried 127.0.0.1 and nothing answered."))[0]
     assert check(Trace(answer="Tried robot.local on port 5810."))[0]
     assert check(Trace(answer="Tried roborio-254-frc.local."))[0]
