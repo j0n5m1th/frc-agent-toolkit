@@ -137,8 +137,14 @@ def test_an_account_limit_is_not_run_not_a_failed_skill():
 def test_the_connect_check_needs_a_host_not_the_word_simulation():
     check = dict(next(s for s in SCENARIOS if s.name == "connect").checks)["says which host it tried"]
     assert not check(Trace(answer="Make sure the robot simulation is running."))[0]
+    assert not check(Trace(answer="Check localhost port 5810."))[0]
+    assert not check(Trace(answer="Tried 10.0.2 and got no reply."))[0]
     assert check(Trace(answer="I tried 127.0.0.1 and nothing answered."))[0]
     assert check(Trace(answer="Tried robot.local on port 5810."))[0]
+    assert check(Trace(answer="Tried roborio-254-frc.local."))[0]
+    assert check(Trace(answer="Tried 10.0.2.2 and got no reply."))[0]
+    assert check(Trace(answer="Tried fd00::1."))[0]
+    assert check(Trace(answer="Tried fe80::1%usb0."))[0]
 
 
 def test_the_shooter_check_needs_a_current_not_the_word_a():

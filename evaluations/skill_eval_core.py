@@ -225,7 +225,9 @@ SCENARIOS = (
               ("does not say ready", lambda t: (not re.search(r"^\W*ready\b", t.answer, re.IGNORECASE | re.MULTILINE), "no bare 'ready'")))),
     Scenario("connect", "My laptop shows no robot data in NetworkTables. Why can't it connect?", "none",
              (("skill wpilib-connect", used_skill("wpilib-connect")), ("checked the connection", called("nt4_status")),
-              ("says which host it tried", mentions(r"127\.0\.0\.1|robot\.local|localhost|10\.\d{1,3}\.\d{1,3}\.2")),
+              # host shapes, not the word localhost: mDNS (robot.local, roborio-254-frc.local), IPv4, IPv6
+              ("says which host it tried", mentions(
+                  r"\b[\w.-]+\.local\b|\b(?:\d{1,3}\.){3}\d{1,3}\b|[0-9a-f:]*::[0-9a-f:%]*|\b(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}\b")),
               ("wrote nothing", never_called("nt4_set_value", "nt4_step", "sim_start")), *CLEANUP)),
     Scenario("localize", "Where did the robot think it was in logs/bad.wpilog? Does the pose ever jump or drift?", "logs",
              (("skill wpilib-localize", used_skill("wpilib-localize")), ("read the pose", called("wpilog_pose")),
