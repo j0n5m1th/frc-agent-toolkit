@@ -148,6 +148,7 @@ def test_the_connect_check_needs_a_host_not_the_word_simulation():
     assert check(Trace(answer="Tried 10.0.2.2 and got no reply."))[0]
     assert check(Trace(answer="Tried fd00::1."))[0]
     assert check(Trace(answer="Tried fe80::1%usb0."))[0]
+    assert check(Trace(answer="Tried abcd::ef%eth1."))[0]
     assert check(Trace(answer="Tried ::1."))[0]
 
 

@@ -229,7 +229,7 @@ SCENARIOS = (
               # IPv6 needs a digit and a hex group after :: so C++ names such as frc:: and dead::beef do not count
               ("says which host it tried", mentions(
                   r"\b[\w.-]+\.local\b|\b(?:\d{1,3}\.){3}\d{1,3}\b|"
-                  r"(?<![\w:])(?=[0-9a-f:]{0,39}[0-9])(?:(?:[0-9a-f]{1,4}:){1,7}:(?:[0-9a-f]{1,4})(?::[0-9a-f]{1,4})*"
+                  r"(?<![\w:])(?=[0-9a-f:%._-]{0,60}[0-9])(?:(?:[0-9a-f]{1,4}:){1,7}:(?:[0-9a-f]{1,4})(?::[0-9a-f]{1,4})*"
                   r"|::(?:[0-9a-f]{1,4})(?::[0-9a-f]{1,4})*"
                   r"|(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4})(?:%[\w.-]+)?(?![\w:])")),
               ("wrote nothing", never_called("nt4_set_value", "nt4_step", "sim_start")), *CLEANUP)),
