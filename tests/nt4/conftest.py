@@ -15,7 +15,6 @@ import ntcore
 import pytest
 from fastmcp import Client
 from nt_helpers import PORT
-from ntcore._logutil import NtLogForwarder
 
 from frc_mcp_nt4.session import session
 from frc_mcp_nt4.spec import SPEC
@@ -24,13 +23,27 @@ mcp, _ = SPEC.load()
 _log = logging.getLogger(__name__)
 
 
+def _nt_log_forwarder():
+    """The pyntcore class that starts the log thread, or None if this release moved or renamed it."""
+    try:
+        from ntcore import _logutil
+    except ImportError:
+        return None
+    return getattr(_logutil, "NtLogForwarder", None)
+
+
 @pytest.fixture(autouse=True)
 def no_ntcore_log_thread(monkeypatch):
     """pyntcore starts a Python thread per instance that forwards ntcore's log, and destroying the instance closes its
     poller under that thread. CI on Windows aborted natively there (`Fatal Python error: Aborted` in `_logging_thread`,
     in nt_server teardown) on master and on this branch, about once in three runs. The tests read no ntcore log, so no
-    instance starts the thread."""
-    monkeypatch.setattr(NtLogForwarder, "onInstanceStart", classmethod(lambda cls, instance: None))
+    instance starts the thread. If pyntcore moves the helper, skip the patch so collection still runs.
+    onInstanceDestroy is safe when start never ran: it pops a missing forwarder and returns."""
+    forwarder = _nt_log_forwarder()
+    if forwarder is None or not hasattr(forwarder, "onInstanceStart"):
+        _log.warning("pyntcore log forwarder is missing; NT4 tests may hit the Windows abort")
+        return
+    monkeypatch.setattr(forwarder, "onInstanceStart", classmethod(lambda cls, instance: None))
 
 
 @pytest.fixture
