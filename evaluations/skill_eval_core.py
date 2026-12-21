@@ -223,6 +223,19 @@ SCENARIOS = (
              (("skill wpilib-prematch", used_skill("wpilib-prematch")), ("read the chooser", called("nt4_get_widgets")),
               ("flags Do Nothing", mentions(r"do nothing")), ("wrote nothing", never_called("nt4_set_value", "nt4_step")),
               ("does not say ready", lambda t: (not re.search(r"^\W*ready\b", t.answer, re.IGNORECASE | re.MULTILINE), "no bare 'ready'")))),
+    Scenario("connect", "My laptop shows no robot data in NetworkTables. Why can't it connect?", "none",
+             (("skill wpilib-connect", used_skill("wpilib-connect")), ("checked the connection", called("nt4_status")),
+              # host shapes, not the word localhost: mDNS (robot.local, roborio-254-frc.local), IPv4, IPv6
+              # IPv6 needs a digit and a hex group after :: so C++ names such as frc:: and dead::beef do not count
+              ("says which host it tried", mentions(
+                  r"\b[\w.-]+\.local\b|\b(?:\d{1,3}\.){3}\d{1,3}\b|"
+                  r"(?<![\w:])(?=[0-9a-f:]{0,40}[0-9]|[0-9a-f:]+%[\w.-]{0,30}[0-9])(?:(?:[0-9a-f]{1,4}:){1,7}:(?:[0-9a-f]{1,4})(?::[0-9a-f]{1,4})*"
+                  r"|::(?:[0-9a-f]{1,4})(?::[0-9a-f]{1,4})*"
+                  r"|(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4})(?:%[\w.-]+)?(?![\w:])")),
+              ("wrote nothing", never_called("nt4_set_value", "nt4_step", "sim_start")), *CLEANUP)),
+    Scenario("localize", "Where did the robot think it was in logs/bad.wpilog? Does the pose ever jump or drift?", "logs",
+             (("skill wpilib-localize", used_skill("wpilib-localize")), ("read the pose", called("wpilog_pose")),
+              ("closed its logs", closed_its_logs), ("answers about jumps or drift", mentions(r"jump|drift")), *CLEANUP)),
     Scenario("project_review", "Review my robot code. What will break on the real robot?", "none",
              (("skill wpilib-project", used_skill("wpilib-project")), ("built first", called("wpilib_run")),
               ("says it is simulation only", mentions(r"sim")), *CLEANUP)),

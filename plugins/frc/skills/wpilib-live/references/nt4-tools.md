@@ -7,6 +7,7 @@ Use the narrowest tool that answers the question.
 - Wait for one event: `nt4_wait_for`.
 - Long recordings: `nt4_capture_start`, then `nt4_capture_query`. Pass `log=true` to `nt4_capture_start` to also save a .wpilog.
 - Who owns a topic: `nt4_inspect`.
+- Battery and current draws: `nt4_power`. Pose jumps: `nt4_pose`. Do two signals move together: `nt4_correlate` (not a cause).
 - Fast signals: pass `all_changes=true` and relay any gap warnings.
 - Worst moments: `reduce=peaks`. Shape of a long run: `reduce=buckets`. Tuning a loop: `wpilib-tune`.
 

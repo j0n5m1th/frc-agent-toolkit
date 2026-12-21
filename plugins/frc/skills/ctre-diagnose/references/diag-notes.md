@@ -10,6 +10,7 @@ Read this when a `diag_*` tool gives an error, or you need to explain a reading.
 - `diag_read`: live values of up to 30 `signals`, or the names of what the device can report.
 - `diag_config`: configs that differ from the default (`all=true` for every one).
 - `diag_blink`: blinks one device's LED. Changes nothing that lasts.
+- `ctre_versions tool=...`: the versions CTRE lists for one tool, newest first, with compliancy (format level), channels, and whether one is `installed` or has `nobuild` for this computer.
 - `ctre_status`: per tool, the version to use, the version to install, and `ok`, `update`, `missing`, `no_build` or `unverified`.
 
 Name a device as `diag_status` lists it (for example `0 - DT-GYRO`) or `<model>#<id>`. Seen: a partial model such as `Pigeon 2` answers "not found".

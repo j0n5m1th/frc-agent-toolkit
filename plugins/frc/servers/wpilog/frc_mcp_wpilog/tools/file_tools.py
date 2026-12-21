@@ -67,7 +67,7 @@ async def wpilog_close(log: LogId = None) -> ToolResult:
 async def wpilog_sync(
     logs: Annotated[list[str], Field(min_length=2, max_length=4, description="Open log ids, e.g. a robot log, its Driver Station log, a converted hoot; the first sets the clock")],
     method: Annotated[Literal["auto", "clock", "enable"], Field(description="auto | clock (wall-clock time both logs know) | enable (line up enable/disable edges)")] = "auto",
-    offsets_ms: Annotated[list[float] | None, Field(description="Skip detection: ms to add to each log after the first")] = None,
+    offsets_ms: Annotated[list[Annotated[float, Field(allow_inf_nan=False)]] | None, Field(description="Skip detection: ms to add to each log after the first")] = None,
 ) -> ToolResult:
     """Sync open logs to the first one's clock and open them as one log (id s1, ...): every tool then works across them, including `also` conditions on topics from different files. Names in more than one log get a `<log id>:` prefix."""
     def make(view_id: str, parts: dict) -> sync.SyncedLog:

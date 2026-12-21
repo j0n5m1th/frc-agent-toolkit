@@ -51,7 +51,7 @@ async def systemcore_logs_download(
     async with ssh.session(target) as session:
         entries = await asyncio.to_thread(logs.list_entries, session)
         saved = await asyncio.to_thread(logs.download, session, target, entries, paths=paths, newest=newest, kind=kind)
-    return reply({"host": target, "files": saved, "folder": str(config.download_dir() / target)})
+    return reply({"host": target, "files": saved, "folder": str(config.download_dir() / config.safe_dirname(target))})
 
 
 @mcp.tool(annotations={**PRUNE, "title": "Prune Systemcore logs"}, output_schema=None, tags={CONFIRM_TAG})

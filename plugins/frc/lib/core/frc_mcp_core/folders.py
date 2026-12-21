@@ -15,6 +15,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from .errors import FrcMcpError
 from .settings import env_str
 
 _log = logging.getLogger(__name__)
@@ -48,14 +49,26 @@ def inside(path: Path, roots: Iterable[Path]) -> bool:
     return any(path.is_relative_to(root) for root in roots)
 
 
+def expanded(name: str, error: type[Exception] = FrcMcpError) -> Path:
+    """`name` as a Path with `~` expanded. Raises `error`: when it cannot be a path (no home folder for `~`, an embedded NUL)."""
+    try:
+        return Path(name).expanduser()
+    except (RuntimeError, ValueError) as e:  # expanduser: no home folder to find; a NUL byte in the text
+        raise error(f"{name!r} is not a usable path: {e}.") from e
+
+
 def named_path(name: str, root: Path) -> Path:
     """The one path `name` refers to under `root`: absolute as given, relative under `root` (not the working directory).
 
     Symlinks are followed and `..` is removed. The path need not exist. The hook that asks permission and the code that opens
     the file both use this, so the path a person is asked about is the path that is opened.
+    Raises FrcMcpError: when the name cannot be resolved (no home folder for `~`, a NUL byte, a link loop).
     """
-    given = Path(name).expanduser()
-    return (given if given.is_absolute() else root.resolve() / given).resolve()
+    given = expanded(name)
+    try:
+        return (given if given.is_absolute() else root.resolve() / given).resolve()
+    except (RuntimeError, ValueError) as e:  # a symlink loop (older Python) or an embedded NUL
+        raise FrcMcpError(f"{name!r} is not a usable path: {e}.") from e
 
 
 def outside_path(name: str, root: Path) -> Path | None:
@@ -136,7 +149,10 @@ class AllowedFolders:
         (the plugin sets these to the project folder, so opening Claude Code in the home folder would otherwise search all of it).
         """
         if configured := self.configured():
-            resolved = [Path(p).expanduser().resolve() for p in configured]
+            try:
+                resolved = [expanded(str(p), self.error).resolve() for p in configured]
+            except (RuntimeError, ValueError) as e:  # a symlink loop (older Python) or an embedded NUL
+                raise self.error(f"{self.env_name} is not usable: {e}.") from e
             for path in resolved:
                 if too_broad(path):
                     raise self.error(f"{self.env_name} names {path}, a drive root or your home folder, which is too broad to search. "
@@ -165,7 +181,7 @@ class AllowedFolders:
         supplies the candidates (a server's listing, already narrowed to the ones that match the name). Every candidate is resolved before it is judged.
         """
         allowed = roots or self.roots()
-        given = Path(name).expanduser()
+        given = expanded(name)
         found: dict[Path, None] = {}  # no repeats, in the order found
         # An absolute name does not use the root (`named_path` keeps it); a relative one is tried under each folder.
         roots_for_name = ([allowed[0]] if allowed else [Path()]) if given.is_absolute() else allowed

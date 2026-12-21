@@ -13,10 +13,14 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
+import shutil
 import socket
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
+
+from frc_mcp_wpilib.files import write_atomic
 
 from . import config, net, state
 from .errors import HostKeyChanged, NeedsProvisioning, SystemcoreError
@@ -89,6 +93,14 @@ def host_key_message(host: str, known: dict[str, Any], actual: str, os_hash: str
             f"the new key: tell them to run `frc-mcp systemcore trust {host}` in a terminal. Nothing here can accept it.")
 
 
+def _same_remote(meta: Path, stamp: dict[str, Any]) -> bool:
+    """Does the sidecar say the partial copy began from a remote file with this size and date?"""
+    try:
+        return bool(json.loads(meta.read_text(encoding="utf-8")) == stamp)
+    except (OSError, ValueError):
+        return False
+
+
 class Session:
     """One open SSH connection. Not thread-safe; used from one worker at a time."""
 
@@ -112,23 +124,50 @@ class Session:
     def listdir(self, path: str) -> list[paramiko.SFTPAttributes]:
         return self.sftp.listdir_attr(path)
 
-    def get(self, remote: str, local: Path) -> int:
-        """Copy one file, resuming a partial `.part` copy; the finished file replaces `local`. Returns the bytes in the file."""
-        size = self.sftp.stat(remote).st_size or 0
+    def get(self, remote: str, local: Path, max_bytes: int | None = None) -> int:
+        """Copy one file; the finished file replaces `local`. Returns the bytes in the file.
+
+        Exactly the size seen at the start is read, so a file that grows meanwhile is not over-read. A partial `.part` copy is resumed only
+        when it is shorter than the remote file and a sidecar (`.part.meta`) shows the remote file has the same size and date as when the
+        copy began; otherwise it starts over. Refused, before anything is written, when the file is over `max_bytes` or the disk has no
+        room for the rest of it.
+        """
+        remote_stat = self.sftp.stat(remote)
+        size = remote_stat.st_size or 0
+        if max_bytes is not None and size > max_bytes:
+            raise SystemcoreError(f"{remote} is {size} bytes, over the {max_bytes} byte download limit left (SYSTEMCORE_MAX_DOWNLOAD_MB).")
         local.parent.mkdir(parents=True, exist_ok=True)
         part = local.with_suffix(local.suffix + ".part")
+        meta = part.with_suffix(part.suffix + ".meta")
+        stamp = {"size": size, "mtime": remote_stat.st_mtime}
         have = part.stat().st_size if part.exists() else 0
-        if have > size:
+        # A full-size `.part` is not trusted: the sidecar is written before the copy, so a crash can leave a leftover
+        # file whose size happens to match. Resume only a strictly shorter partial copy of the same remote file.
+        if have >= size or not _same_remote(meta, stamp):
             have = 0
+        free = shutil.disk_usage(local.parent).free
+        if size - have > free:
+            raise SystemcoreError(f"Not enough disk space in {local.parent} for {remote} ({size - have} bytes needed, {free} free).")
+        if have == 0:
+            part.write_bytes(b"")  # drop a leftover full-size copy before the sidecar claims this remote file
+        write_atomic(meta, json.dumps(stamp))
         with self.sftp.open(remote, "rb") as source, part.open("r+b" if have else "wb") as out:
             if have:
                 source.seek(have)
                 out.seek(have)
-            while chunk := source.read(CHUNK):
+            left = size - have
+            while left > 0:
+                chunk = source.read(min(CHUNK, left))
+                if not chunk:
+                    copied = size - left
+                    raise SystemcoreError(f"{remote} ended after {copied} of {size} bytes (the file shrank or was rotated while copying; try again).")
                 out.write(chunk)
+                left -= len(chunk)
+            out.truncate()
         if part.stat().st_size != size:
             raise SystemcoreError(f"{remote} copied {part.stat().st_size} of {size} bytes (the file changed while copying; try again).")
         part.replace(local)
+        meta.unlink(missing_ok=True)
         return size
 
     def remove(self, remote: str) -> None:

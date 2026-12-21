@@ -1,6 +1,6 @@
 ---
 name: systemcore
-description: Check the Systemcore controller and its logs. Use for "is the controller OK", a slow or crashing robot, a full disk, support bundles, or match logs.
+description: Check the Systemcore controller and its logs. Use for a slow or crashing controller, a full disk, support bundles or its logs. Live health: systemcore-live.
 ---
 
 Needs `systemcore`; if tools are missing, say which to switch back on in `/mcp`, then stop.
@@ -11,10 +11,10 @@ Options, hints and prune rules: `references/tools.md`.
 
 **Health.** `systemcore_info`: read `warnings`, then `errors`; go deeper (`area`) only where a warning points. No memory or services means no SSH: `systemcore_ssh_status`; without SSH: `systemcore-live`. A problem service: `systemcore_journal` (`service=robot`, `priority=err`). Restart or reboot: the user runs `/frc-toolkit:systemcore-restart`.
 
-**Logs.** `systemcore_bundle` (`symptoms`: one sentence; one-shot, not during a match) gives a zip path. `systemcore_logs` lists them; `systemcore_logs_download`, then wpilib-log-analysis (wpilog opens only project-folder files: ask the user to copy it there).
+**Logs.** `systemcore_bundle` (`symptoms`: one sentence; one-shot, not during a match) gives a zip path. `systemcore_logs` lists them; `systemcore_logs_download`, then wpilib-log-analysis (`wpilog_open` takes the full path; Claude Code asks the user first).
 
 **Free space,** only on request: `systemcore_logs_prune` dry run first (prefer `keep_newest`; needs the "Allow deleting Systemcore logs" plugin setting). Show the list; only after they agree repeat with `dry_run=false` and `expect_count`. Never retry a refusal another way.
 
 `systemcore_os_download` installs nothing: the user updates at robot.local/configure. Download logs first.
 
-Never TCP 1740. Read-only unless pruning. No cleanup needed.
+Never TCP 1740. Read-only unless pruning. Cleanup: delete nothing; say which files you saved.

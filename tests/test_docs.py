@@ -246,3 +246,12 @@ def test_the_worker_ceiling_in_agents_and_contributing_matches_the_nt4_ports():
     for name in ("AGENTS.md", "CONTRIBUTING.md"):
         stated = stated_worker_ceiling((ROOT / name).read_text(encoding="utf-8"), name)
         assert stated == ceiling, f"{name} says -n {stated} at most; the NT4 tests allow {ceiling}"
+
+
+def test_the_skills_doc_lists_every_skill_and_marks_the_ones_the_user_starts():
+    text = (ROOT / "docs" / "SKILLS.md").read_text(encoding="utf-8")
+    rows = {m.group(1): m.group(0) for m in re.finditer(r"^\| `([\w-]+)` \|.*$", text, re.MULTILINE)}
+    skills = {path.parent.name: path.read_text(encoding="utf-8") for path in (PLUGIN / "skills").glob("*/SKILL.md")}
+    assert set(rows) == set(skills)  # a new skill is added to the table, a removed one is dropped from it
+    for name, skill in skills.items():
+        assert ("**You start it.**" in rows[name]) == ("disable-model-invocation: true" in skill), name

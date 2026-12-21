@@ -63,6 +63,37 @@ def test_named_path_is_the_path_outside_path_asks_about(tmp_path):
     assert named_path(str(outside_file), root) == outside_file.resolve()
 
 
+def test_a_name_that_cannot_be_a_path_is_a_clear_error_not_a_crash(tmp_path, monkeypatch):
+    from frc_mcp_core.errors import FrcMcpError
+
+    real_resolve = Path.resolve
+
+    def looping(self, *args, **kwargs):
+        if "loop" in str(self):
+            raise RuntimeError("Symlink loop from 'loop'")
+        return real_resolve(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "resolve", looping)
+    with pytest.raises(FrcMcpError, match="not a usable path"):
+        named_path("loop", tmp_path)
+    with pytest.raises(FrcMcpError, match="not a usable path"):
+        outside_path("loop", tmp_path)
+    monkeypatch.undo()
+
+    def no_home(self):
+        raise RuntimeError("Could not determine home directory.")
+
+    monkeypatch.setattr(Path, "expanduser", no_home)
+    with pytest.raises(FrcMcpError, match="Could not determine home"):
+        named_path("~/logs/a.wpilog", tmp_path)
+    monkeypatch.setenv("WPILOG_DIR", str(tmp_path))
+    with pytest.raises(WPILogError, match="Could not determine home"):  # the setting names a `~` path
+        wpilog_config.resolve_log("x.wpilog")
+    monkeypatch.setenv("WPILOG_DIR", str(tmp_path))
+    with pytest.raises(WPILogError, match="Could not determine home"):  # the server's own error, as its tools show
+        wpilog_config.resolve_log("~/x.wpilog")
+
+
 def test_inside_means_the_root_itself_or_anything_below_it(tmp_path):
     root = tmp_path.resolve()
     assert inside(root, [root]) and inside(root / "a" / "b.txt", [root])

@@ -8,10 +8,13 @@ returned by a tool and never asked for in chat.
 
 import contextlib
 import functools
+import hashlib
+import re
 from pathlib import Path
 
 from frc_mcp_core.settings import Capability, EnvFile, env_flag, env_number, env_str
 from frc_mcp_core.toolset import Toolset
+from frc_mcp_systemcore_common import hosts
 
 from .errors import SystemcoreError
 
@@ -107,6 +110,19 @@ def download_dir() -> Path:
     return Path(raw).expanduser() if raw else state_dir() / "downloads"
 
 
+_WINDOWS_RESERVED = frozenset({"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))})
+
+
+def safe_dirname(name: str) -> str:
+    """`name` (a host such as fe80::1%usb0 or [fe80::1]) as one folder or file name that is valid on Windows, Linux and macOS."""
+    cleaned = re.sub(r"[^A-Za-z0-9._-]+", "_", name).rstrip(".") or "host"
+    if cleaned.split(".", 1)[0].lower() in _WINDOWS_RESERVED:
+        cleaned = f"_{cleaned}"
+    if cleaned != name:  # two hosts that sanitise alike must not share a folder or bundle name
+        cleaned = f"{cleaned}_{hashlib.sha256(name.encode()).hexdigest()[:8]}"
+    return cleaned
+
+
 def allow_any_host() -> bool:
     return env_flag("SYSTEMCORE_ALLOW_ANY_HOST", False, SystemcoreError, getenv=get)
 
@@ -133,7 +149,7 @@ def _parse_ports(raw: str) -> dict[str, int]:
         name, _, number = item.partition("=")
         if name.strip() not in _PORT_NAMES or not number.strip().isdigit() or not 1 <= int(number) <= 65535:
             raise SystemcoreError(f"SYSTEMCORE_PORTS has {item.strip()!r}: use name=port with a name from {', '.join(_PORT_NAMES)} and a port from 1 to 65535.")
-        found[name.strip()] = int(number)
+        found[name.strip()] = hosts.refuse_driver_station_port(int(number), setting=f"SYSTEMCORE_PORTS ({item.strip()})", error=SystemcoreError)
     return found
 
 

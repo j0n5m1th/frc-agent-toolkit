@@ -3,7 +3,7 @@ name: wpilib-swerve
 description: Find which swerve module misbehaves, from a log or live. Use for "swerve", "a module is off", "the drive is jittery" or "wheel slipping".
 ---
 
-Needs `wpilog` and `nt4`; if tools are missing, say which to switch back on in `/mcp`, then stop.
+Needs `wpilog` (a log) or `nt4` (live); if tools are missing, say which to switch back on in `/mcp`, then stop.
 
 Goal: find which module misbehaves, then test why. A flag is a lead, not a cause (`frc-reasoning`).
 

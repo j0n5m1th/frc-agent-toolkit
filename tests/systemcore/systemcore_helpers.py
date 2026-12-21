@@ -123,7 +123,7 @@ class FakeSession:
             names[head] = attr(head, folder=True) if tail else attr(head, len(content), 1000.0)
         return list(names.values())
 
-    def get(self, remote: str, local: Path) -> int:
+    def get(self, remote: str, local: Path, max_bytes: int | None = None) -> int:
         content = self.files[remote.removeprefix("/home/systemcore/logs/")]
         local.parent.mkdir(parents=True, exist_ok=True)
         local.write_bytes(content)

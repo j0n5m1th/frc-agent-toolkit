@@ -366,3 +366,41 @@ async def test_a_redirect_from_the_diagnostic_server_is_an_error_and_never_follo
         for server in (target, redirect):
             server.shutdown()
             server.server_close()
+
+
+async def test_port_1740_is_refused_for_the_diagnostic_server(monkeypatch):
+    from frc_mcp_ctre_diag import config as diag_config
+
+    monkeypatch.setenv("DIAG_PORT", "1740")
+    with pytest.raises(CtreError, match="1740.*Driver Station"):
+        diag_config.port()
+    monkeypatch.setenv("DIAG_PORT", "1741")
+    assert diag_config.port() == 1741
+
+
+async def test_a_fault_list_of_an_unknown_shape_costs_only_the_faults(client, monkeypatch):
+    from frc_mcp_ctre_diag import diag
+
+    async def broken(host, device):
+        raise KeyError("Id")
+
+    monkeypatch.setattr(diag, "active_faults", broken)
+    out = await call(client, "diag_device", {"device": "0"})
+    assert out["model"] == PIGEON and out["fw"] == "26.70.0.0 (Phoenix 6)" and "faults" not in out
+    assert "unexpected reply" in out["errors"]["faults"]
+
+
+async def test_signal_values_with_keys_that_are_not_ids_are_ignored(client, fake, monkeypatch):
+    original = fake.reply
+
+    def extra(params):
+        status, body = original(params)
+        if params.get("action") == "getsignalvalue":
+            injected = body.replace(b'"Values": {', b'"Values": {"nonsense": 1, "99999": 1, ')
+            assert injected != body, "the fake reply no longer has a spaced Values object: update this test"  # else the test would pass without testing
+            body = injected
+        return status, body
+
+    monkeypatch.setattr(fake, "reply", extra)
+    out = await call(client, "diag_device", {"device": "0"})
+    assert out["faults"] == [] and "errors" not in out

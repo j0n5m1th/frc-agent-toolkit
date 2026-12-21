@@ -449,3 +449,24 @@ def test_an_unparsed_list_only_matches_a_device_that_starts_a_line_and_not_an_er
 def test_the_raw_list_fallback_never_matches_the_header_line():
     header_only = HEADER + "\n"
     assert caniv.listed(header_only, caniv.parse_list(header_only), "Serial") is None
+
+
+async def test_a_reset_that_fails_after_a_rename_still_reports_the_rename(client, fake, monkeypatch):
+    monkeypatch.setenv("CANIV_ALLOW_CONFIG", "1")
+
+    async def fails_on_reset(exe, args, timeout_s):
+        if "--reset" in args:
+            return RunResult(127, NO_DEVICE, False)
+        return await fake(exe, args, timeout_s)
+
+    monkeypatch.setattr(caniv, "run_tool", fails_on_reset)
+    out = await call(client, "caniv_configure", {"device": "0123ABCD", "name": "drive-bus", "reset": True})
+    assert out["renamed"] == "drive-bus" and out["reset"] is False and "Could not open device" in out["error"] and "reset=true" in out["note"]
+
+
+async def test_a_serial_that_looks_like_an_option_never_reaches_the_command_line(client, fake, monkeypatch):
+    monkeypatch.setenv("CANIV_ALLOW_CONFIG", "1")
+    fake.devices = (("-rf", "evil", "Application", "26.1.0.0"),)
+    with pytest.raises(ToolError, match="not a serial number this server will pass on"):
+        await call(client, "caniv_configure", {"device": "evil", "reset": True})
+    assert ran(fake, "--reset") == [] and not any("-rf" in c[:2] for c in fake.calls)

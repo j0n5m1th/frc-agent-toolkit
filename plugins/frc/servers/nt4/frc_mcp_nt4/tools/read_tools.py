@@ -1,5 +1,6 @@
 """Reading tools: current values, widget groups, and waiting for a condition."""
 
+import asyncio
 from dataclasses import replace
 from typing import Annotated, Any
 
@@ -86,7 +87,16 @@ async def _read_group(base: str, wait_s: float, fields: list[str] | None, includ
 
 
 async def _read_groups(bases: list[str], wait_s: float, fields: list[str] | None, include_age: bool) -> dict[str, Any]:
-    return {base: await _read_group(base, wait_s, fields, include_age) for base in bases}
+    """Every base's group, read at the same time so the call waits `wait_s` once, not once per base."""
+    tasks = [asyncio.create_task(_read_group(base, wait_s, fields, include_age)) for base in bases]
+    try:
+        groups_read = await asyncio.gather(*tasks)
+    except BaseException:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)  # wait until cancelled reads drop their subscriptions
+        raise
+    return dict(zip(bases, groups_read, strict=True))
 
 
 @mcp.tool(annotations={**READ_ONLY, "title": "Wait for condition"}, output_schema=None)

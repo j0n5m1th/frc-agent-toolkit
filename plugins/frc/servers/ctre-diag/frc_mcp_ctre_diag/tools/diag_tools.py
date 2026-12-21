@@ -22,6 +22,15 @@ MAX_CONFIGS = 60  # config rows returned by one diag_config
 PASSIVE = 128  # CAN error-passive level for TEC and REC (seen: TEC 128 with the CAN low wire pulled, and on Systemcore buses with nothing on them)
 
 
+async def _faults(where: str, dev: diag.Device) -> dict[str, Any]:
+    """The fault fields of diag_device. A fault list of a shape this server does not know becomes an `errors` entry, so the rest of the answer still comes."""
+    try:
+        now, sticky, checked = await diag.active_faults(where, dev)
+    except (KeyError, TypeError, ValueError) as e:
+        return {"errors": {"faults": f"unexpected reply ({type(e).__name__}: {str(e)[:100]})"}}
+    return {"faults": now, "sticky": sticky, "faults_read": checked}
+
+
 async def _nothing() -> dict[str, Any]:
     return {}
 
@@ -103,11 +112,11 @@ async def diag_device(
     where = await client.target(host)
     dev = await diag.find_device(where, device)
     raw = dev.raw
-    (now, sticky, checked), info = await asyncio.gather(diag.active_faults(where, dev), client.call("deviceinformation", where, **dev.query()) if details else _nothing())
+    faults, info = await asyncio.gather(_faults(where, dev), client.call("deviceinformation", where, **dev.query()) if details else _nothing())
     out: dict[str, Any] = {"name": dev.name, "model": dev.model, "id": dev.id, "bus": dev.label, "fw": raw.get("CurrentVers"), "hw": raw.get("HardwareRev"),
                            "bootloader": raw.get("BootloaderRev"), "status": raw.get("SoftStatus"),
                            "license": {"pro": raw.get("IsPROLicensed"), "valid": raw.get("LicensesValid"), "n": len(raw.get("Licenses") or []), "capacity": raw.get("LicenseCapacity")},
-                           "faults": now, "sticky": sticky, "faults_read": checked}
+                           **faults}
     if details:
         out["details"] = {k: str(v)[:60] for k, v in list((info.get("DeviceDetails") or {}).items())[:16]}
     return reply(out)

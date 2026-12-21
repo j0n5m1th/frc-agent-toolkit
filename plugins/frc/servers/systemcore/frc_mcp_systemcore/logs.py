@@ -145,14 +145,28 @@ def download(session: Session, host: str, entries: list[Entry], *, paths: list[s
     wanted = paths or [e.path for e in newest_first([e for e in entries if kind is None or e.kind == kind])[: newest or 0]]
     saved: list[dict[str, Any]] = []
     sizes: dict[str, int] = {}
-    for path in wanted:
+    left = config.max_download_bytes()  # SYSTEMCORE_MAX_DOWNLOAD_MB covers the whole request, not each file
+    for path in dict.fromkeys(wanted):
         if path not in by_path:
             saved.append({"path": path, "err": "not in the Systemcore log folder"})
             continue
-        destination = config.download_dir() / host / path
-        size = session.get(f"{ROOT}/{path}", destination)
-        sizes[f"{host}/{path}"] = size
-        saved.append({"path": path, "saved": str(destination), "mb": round(size / 1e6, 2)})
+        entry = by_path[path]
+        if entry.size > left:
+            saved.append({"path": path, "err": f"skipped: {round(entry.size / 1e6, 1)} MB is over the {round(left / 1e6, 1)} MB left of SYSTEMCORE_MAX_DOWNLOAD_MB"})
+            continue
+        destination = config.download_dir() / config.safe_dirname(host) / path
+        try:
+            size = session.get(f"{ROOT}/{path}", destination, max_bytes=left)
+        except SystemcoreError as problem:  # one file that grew past the budget or does not fit on disk must not lose the ones already saved
+            saved.append({"path": path, "err": str(problem)})
+            continue
+        left -= size
+        item: dict[str, Any] = {"path": path, "saved": str(destination), "mb": round(size / 1e6, 2)}
+        if entry.active:
+            item["active"] = True  # still being written: this copy is a snapshot, so it is not remembered as downloaded
+        else:
+            sizes[f"{host}/{path}"] = size
+        saved.append(item)
     if sizes:
         state.record_downloads(sizes)
     return saved
@@ -187,7 +201,7 @@ def delete(session: Session, chosen: list[Entry]) -> tuple[int, list[dict[str, s
     return deleted, failed
 
 
-_SERVICE = re.compile(r"^[A-Za-z0-9_.@-]{1,64}$")
+_SERVICE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.@-]{0,63}$")
 
 
 def journal_command(lines: int, service: str | None, priority: str | None, boot: int) -> str:

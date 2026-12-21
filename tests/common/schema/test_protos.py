@@ -86,3 +86,40 @@ def test_non_schema_topics_and_garbage_are_ignored_and_clear_resets():
     assert r.decode("proto:wpi.proto.ProtobufPose2d", b"") is not None
     r.clear()
     assert r.decode("proto:wpi.proto.ProtobufPose2d", b"") is None
+
+
+def test_add_while_other_threads_decode_never_raises():
+    import threading
+
+    files = [geometry_file(), robot_file()]
+    r = registry(*files)
+    cls, msg = encode(files, "wpi.proto.ProtobufTranslation2d", x=1.0)
+    data, errors, decoded, stop = msg.SerializeToString(), [], [], threading.Event()
+
+    def adder():
+        try:
+            while not stop.is_set():
+                for f in files:
+                    r.add(f"/.schema/proto:{f.name}", f.SerializeToString())
+        except Exception as e:  # noqa: BLE001 - the test reports whatever escaped
+            errors.append(e)
+
+    def reader():
+        try:
+            for _ in range(200):
+                decoded.append(r.decode("proto:wpi.proto.ProtobufTranslation2d", data))
+                r.entries()
+        except Exception as e:  # noqa: BLE001
+            errors.append(e)
+
+    writer = threading.Thread(target=adder)
+    readers = [threading.Thread(target=reader) for _ in range(3)]
+    writer.start()
+    for t in readers:
+        t.start()
+    for t in readers:
+        t.join()
+    stop.set()
+    writer.join()
+    assert errors == []
+    assert decoded and all(item is not None and item.get("x") == 1.0 for item in decoded)

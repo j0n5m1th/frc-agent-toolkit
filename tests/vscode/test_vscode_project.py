@@ -92,6 +92,7 @@ def test_the_offline_folder_follows_the_project_year(project):
     assert offline_source(project) == home / "2027_alpha7" / "vendordeps"
     assert offline_source(project, {"projectYear": "2025"}) == home / "2025" / "vendordeps"
     assert offline_source(project, {}) == home / "vendordeps"  # no year, the install root itself
+    assert offline_source(project, {"projectYear": "../../x"}) == home / "vendordeps"  # a year that is not a folder name never reaches the path
 
 
 def test_an_unreadable_vendordep_is_skipped_but_still_removable(project):

@@ -120,7 +120,7 @@ async def jfr_compare(
         newest = await asyncio.to_thread(config.find_recordings)
         if len(newest) < 2:
             raise JfrError("Comparing needs two recordings; jfr_list shows what there is.")
-        before, after = newest[1].name, newest[0].name
+        before, after = str(newest[1]), str(newest[0])  # full paths: two folders may hold the same file name
     opened = await asyncio.gather(_open(before), _open(after))
     runs = await asyncio.gather(*(_events(path, event, analysis.stack_depth(by), s) for path, s in opened))
     return reply({"before": opened[0][0].name, "after": opened[1][0].name, **analysis.compare(runs[0], runs[1], by, top)})

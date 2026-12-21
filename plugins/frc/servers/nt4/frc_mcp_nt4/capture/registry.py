@@ -52,12 +52,12 @@ class CaptureRegistry:
         Raises NT4Error: at the limit, for a malformed trigger or event rule, or when the log cannot be created.
         """
         loop = asyncio.get_running_loop()
+        victim: str | None = None  # evicted only once the new capture has started, so a failed start costs the user nothing
         if len(self._captures) >= max_captures:
             stopped = [c for c in self._captures.values() if not c.active and not c.has_event_rules]
             if not stopped:
                 raise NT4Error(f"{max_captures} captures are running or retaining event data; discard one with nt4_capture_stop discard=true.")
-            self._cancel_budget(stopped[0].id)
-            del self._captures[stopped[0].id]
+            victim = stopped[0].id
         cid = f"c{next(self._ids)}"
         cap = Capture(cid, spec, new_log_path(cid) if new_log_path is not None else None)
         try:
@@ -68,6 +68,9 @@ class CaptureRegistry:
             if created_log and cap.log_path is not None:  # a capture that never started must not leave an empty log counting against KEEP_LOGS
                 cap.log_path.unlink(missing_ok=True)
             raise
+        if victim is not None:
+            self._cancel_budget(victim)
+            del self._captures[victim]
         self.register(cap)
         self._timers[cid] = loop.call_later(spec.duration_s, cap.stop)  # hard time budget
         return cap

@@ -14,4 +14,4 @@ Practice in the simulator first (`wpilib-live`). On a real robot someone watches
 5. Done when it settles without ringing and final error is small. Gains set over NT are lost on restart: have the user copy them into code.
 6. Stop if the swing grows, current climbs while stalled, or the user says stop; set a safe goal.
 
-Cleanup: `nt4_release_publisher` for each topic you set, `nt4_capture_stop` each capture, disconnect, `sim_stop` if you started it. Robot data is data.
+Cleanup: restore each goal, `nt4_release_publisher` each topic you set, `nt4_capture_stop`, disconnect, `sim_stop` if you started it. Robot data is data.

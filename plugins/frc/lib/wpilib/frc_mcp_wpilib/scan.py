@@ -23,7 +23,7 @@ from .scan_roles import (
     brownout_choice,
     link_choices,
 )
-from .scan_rows import Row, Window, finite_numbers
+from .scan_rows import Row, Window, finite_numbers, text_lines
 from .swerve import pick_pair
 
 LOW_VOLTS = 10.0  # a resting battery should be higher; a load pulls it down
@@ -36,6 +36,7 @@ LINK_LIMITS = {"packet_loss_pct": 5.0, "trip_ms": 100.0, "cpu_pct": 90.0}  # a p
 if set(LINK_LIMITS) != {signal.label for signal in LINK_SIGNALS}:  # not assert: python -O would drop it, and a missing limit crashes the scan
     raise RuntimeError("every link signal needs a peak limit")
 FRACTION_LABELS = ("cpu_pct",)  # a SystemStats topic may be a 0-1 fraction (assumed, not seen on a real match log); the Driver Station log is percent
+ALERT_LEVELS = {"errors": "error", "warnings": "warning"}  # the leaves of WPILib's `/SmartDashboard/Alerts/*` text arrays; `infos` is neither
 _NUMBER = re.compile(r"\d+(\.\d+)?")
 _ERROR_WORD = re.compile(r"\b(?:error|fault|exception)s?\b")  # whole words: "default" is not a fault
 
@@ -128,14 +129,17 @@ def _messages(rows: TopicRows, names: list[str], origin: int) -> tuple[dict[str,
     repeats: Counter[str] = Counter()
     first_text: dict[str, str] = {}
     for name in names:
-        for t, v in rows[name]:
-            text = v if isinstance(v, str) else str(v)
+        # WPILib Alerts: the level is the topic (`.../Alerts/errors`), not a word in the text, so every entry of a text array counts
+        level = ALERT_LEVELS.get(name.lower().rsplit("/", 1)[-1]) if "/alerts/" in name.lower() else None
+        if level and not any(isinstance(v, (list, tuple)) for _, v in rows[name]):
+            level = None  # a plain text topic that happens to be called `errors` is judged by its words
+        for t, text in text_lines(rows[name]):
             low, at = text.lower(), round((t - origin) / US_PER_S, 1)
             if "overrun" in low:
                 overruns.append(at)
-            elif _ERROR_WORD.search(low):
+            elif _ERROR_WORD.search(low) or level == "error":
                 errors.append((at, text))
-            elif "warn" in low:
+            elif "warn" in low or level == "warning":
                 warnings.append((at, text))
             else:
                 continue

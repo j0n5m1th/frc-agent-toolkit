@@ -1,6 +1,6 @@
 ---
 name: frc-explain
-description: Teach a robot or FRC concept step by step, using the student's own data. Use for "why", "how does this work", "teach me" or "explain".
+description: Teach a robot or FRC concept step by step, using the student's own data. Use for "teach me", "how does this work" or "explain".
 ---
 
 Needs no server; read-only `wpilog` or `nt4` tools help if on. Notes: `references/concepts.md`.

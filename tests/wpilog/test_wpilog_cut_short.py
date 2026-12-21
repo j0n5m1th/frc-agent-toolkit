@@ -92,3 +92,20 @@ def test_a_log_with_no_records_after_the_header_opens_empty(tmp_path):
     path.write_bytes(full)
     log = LogFile(path)
     assert log.records == 0 and not log.cut_short and not log.topics
+
+
+def test_a_file_that_grows_while_it_is_read_is_checked_at_the_size_it_had_when_opened(tmp_path):
+    full = build_sample_log(tmp_path / "sample.wpilog").read_bytes()
+    path = tmp_path / "live.wpilog"
+    path.write_bytes(full)
+    log = LogFile(path)
+    assert not log.cut_short
+    path.write_bytes(full + b"\x20\x01\x01\x01")  # the robot appends a record while the reader works
+    assert log._tail(8) == full[-8:]  # the end of what was read, not the end of the grown file
+    assert log._ends_with(_last_record(log))
+
+
+def _last_record(log):
+    from wpiutil.log import DataLogReader  # the reader the log itself uses
+
+    return list(DataLogReader(memoryview(log.path.read_bytes()[:log._data_bytes])))[-1]

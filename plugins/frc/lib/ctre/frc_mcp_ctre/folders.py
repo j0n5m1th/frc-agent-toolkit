@@ -13,6 +13,7 @@ from typing import Any
 from frc_mcp_core.folders import (
     AllowedFolders,
     check_size,
+    expanded,
     file_row,
     newest_first,
     walk_folders,
@@ -89,7 +90,7 @@ class Folders:
         shown = "/".join(self.suffixes)
         if not self._matches_suffix(name):
             raise CtreError(f"Only {shown} files can be read; {name!r} is not one.")
-        given = Path(name).expanduser()
+        given = expanded(name, CtreError)
         located = self.allowed.locate(name, lambda: (p for p in self.find() if p.name == given.name), roots=allowed)
         matches = set(located.inside)
         if located.outside:

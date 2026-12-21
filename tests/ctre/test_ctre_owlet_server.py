@@ -314,15 +314,14 @@ async def test_finding_a_file_by_bare_name_does_not_block_the_event_loop(client,
     assert out["file"] == "match2.hoot" and ticks >= 10  # the loop kept running while the walk slept
 
 
-async def test_split_files_from_an_earlier_export_are_never_removed_or_reported(client, hoots, fake, monkeypatch):
+async def test_split_files_from_an_earlier_export_are_never_overwritten(client, hoots, fake):
     (hoots / "match1.2.wpilog").write_bytes(b"old")  # left from an earlier export whose main file was renamed
-    fake.fail_convert = True
-    with pytest.raises(ToolError):
+    with pytest.raises(ToolError, match="match1.2.wpilog already exists"):
         await call(client, "owlet_convert", {"file": "match1.hoot", "signals": ["ff0005"]})
-    assert (hoots / "match1.2.wpilog").read_bytes() == b"old"
-    fake.fail_convert = False
-    out = await call(client, "owlet_convert", {"file": "match1.hoot", "signals": ["ff0005"]})
-    assert "also" not in out and (hoots / "match1.2.wpilog").read_bytes() == b"old"
+    assert (hoots / "match1.2.wpilog").read_bytes() == b"old" and not (hoots / "match1.wpilog").exists()
+    assert not any("-f" in c for c in fake.calls)  # Owlet never ran
+    out = await call(client, "owlet_convert", {"file": "match1.hoot", "signals": ["ff0005"], "out": "fresh"})
+    assert out["file"] == "fresh.wpilog" and "also" not in out and (hoots / "match1.2.wpilog").read_bytes() == b"old"
 
 
 async def test_convert_refuses_an_empty_choice_of_signals(hoots, fake, tmp_path):

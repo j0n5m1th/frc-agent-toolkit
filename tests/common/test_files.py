@@ -7,6 +7,7 @@ different job and are not this pattern.
 
 import ast
 import os
+import uuid
 from pathlib import Path
 
 import pytest
@@ -102,7 +103,33 @@ def test_a_failure_is_an_oserror_and_cleans_up(tmp_path, monkeypatch):
     monkeypatch.setattr(os, "replace", broken)
     with pytest.raises(OSError, match="denied"):
         write_atomic(target, "new")
-    assert target.read_text(encoding="utf-8") == "keep" and not (tmp_path / "data.json.tmp").exists()
+    assert target.read_text(encoding="utf-8") == "keep" and sorted(p.name for p in tmp_path.iterdir()) == ["data.json"]
+
+
+def test_text_is_written_with_lf_on_every_system(tmp_path):
+    target = tmp_path / "data.json"
+    write_atomic(target, "a\nb\n")
+    assert target.read_bytes() == b"a\nb\n"  # not b"a\r\nb\r\n" on Windows
+
+
+def test_a_temp_name_collision_does_not_delete_the_other_writers_file(tmp_path, monkeypatch):
+    target = tmp_path / "data.json"
+    winner = tmp_path / ".data.json.aaaaaaaa.tmp"
+    winner.write_text("winner", encoding="utf-8")
+    names = iter(["aaaaaaaa" + "0" * 24, "bbbbbbbb" + "0" * 24])
+    monkeypatch.setattr(uuid, "uuid4", lambda: type("U", (), {"hex": next(names)})())
+    write_atomic(target, "new")
+    assert winner.read_text(encoding="utf-8") == "winner" and target.read_text(encoding="utf-8") == "new"
+
+
+def test_the_temporary_name_is_unique_and_in_the_same_folder(tmp_path, monkeypatch):
+    target = tmp_path / "data.json"
+    seen = []
+    real = os.replace
+    monkeypatch.setattr(os, "replace", lambda src, dst: (seen.append(Path(src)), real(src, dst))[1])
+    write_atomic(target, "one")
+    write_atomic(target, "two")
+    assert len(set(seen)) == 2 and all(p.parent == tmp_path and p.name.endswith(".tmp") for p in seen)
 
 
 def test_write_atomic_is_the_only_temp_and_replace_writer():

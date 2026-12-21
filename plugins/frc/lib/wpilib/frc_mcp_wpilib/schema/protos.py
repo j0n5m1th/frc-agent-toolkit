@@ -7,6 +7,7 @@ on demand, and flatten a decoded message to dotted keys (`translation.x`) like `
 from __future__ import annotations
 
 import re
+import threading
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -29,15 +30,18 @@ class ProtoRegistry:
         self._files: dict[str, descriptor_pb2.FileDescriptorProto] = {}
         self._pool: descriptor_pool.DescriptorPool | None = None
         self._rejected: list[str] = []  # schema topics whose bytes were not a descriptor, to explain a later miss
+        self._lock = threading.RLock()  # ntcore's listener thread calls `add` while tool threads decode
 
     def entries(self) -> list[tuple[str, bytes]]:
         """Every loaded descriptor as the (`/.schema/proto:<file>.proto`, serialized FileDescriptorProto) pair `add` took."""
-        return [(f"/.schema/proto:{name}", proto.SerializeToString()) for name, proto in self._files.items()]
+        with self._lock:
+            return [(f"/.schema/proto:{name}", proto.SerializeToString()) for name, proto in self._files.items()]
 
     def clear(self) -> None:
-        self._files.clear()
-        self._rejected.clear()
-        self._pool = None
+        with self._lock:
+            self._files.clear()
+            self._rejected.clear()
+            self._pool = None
 
     def add(self, topic_name: str, data: bytes) -> None:
         """Remember one schema topic's value (ignored unless it is a `/.schema/proto:*` topic holding a descriptor)."""
@@ -53,14 +57,20 @@ class ProtoRegistry:
             self._reject(topic_name)
             return
         if proto.name:
-            self._files[proto.name] = proto
-            self._pool = None
+            with self._lock:
+                self._files[proto.name] = proto
+                self._pool = None
 
     def _reject(self, topic_name: str) -> None:
-        if topic_name not in self._rejected and len(self._rejected) < MAX_REJECTED:
-            self._rejected.append(topic_name)
+        with self._lock:
+            if topic_name not in self._rejected and len(self._rejected) < MAX_REJECTED:
+                self._rejected.append(topic_name)
 
     def _get_pool(self) -> descriptor_pool.DescriptorPool:
+        with self._lock:
+            return self._build_pool()
+
+    def _build_pool(self) -> descriptor_pool.DescriptorPool:
         if self._pool is None:
             from google.protobuf import descriptor_pool
 
@@ -87,7 +97,9 @@ class ProtoRegistry:
         try:
             return self._get_pool().FindMessageTypeByName(full_name)
         except KeyError as e:
-            hint = f" (undecodable schema topics: {', '.join(self._rejected)})" if self._rejected else ""
+            with self._lock:
+                rejected = list(self._rejected)
+            hint = f" (undecodable schema topics: {', '.join(rejected)})" if rejected else ""
             raise SchemaError(f"no descriptor for protobuf message {full_name!r}{hint}") from e
 
     def decode(self, type_str: str, data: bytes) -> dict[str, Any] | None:

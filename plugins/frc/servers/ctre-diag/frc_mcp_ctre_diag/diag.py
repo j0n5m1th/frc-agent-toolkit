@@ -100,13 +100,13 @@ async def values(host: str, device: Device, ids: list[int]) -> dict[int, Any]:
     if not ids:
         return {}
     reply = await client.call("getsignalvalue", host, **device.query(), signals=",".join(str(i) for i in ids))
-    return {int(k): v for k, v in (reply.get("Values") or {}).items()}
+    return {int(k): v for k, v in (reply.get("Values") or {}).items() if str(k).lstrip("-").isdigit()}  # a key that is not a number is not a signal id
 
 
 async def active_faults(host: str, device: Device) -> tuple[list[str], list[str], int]:
     """(faults set now, sticky faults set since power-up, how many fault signals were read), from the device's `Fault_*` and `StickyFault_*` signals."""
     wanted = {s["Id"]: s["Name"] for s in await signals(host, device) if str(s["Name"]).startswith(FAULT_PREFIXES)}
     read = await values(host, device, list(wanted))
-    set_names = [str(wanted[i]) for i, v in read.items() if v]
+    set_names = [str(wanted[i]) for i, v in read.items() if v and i in wanted]
     sticky = [n.removeprefix("StickyFault_") for n in set_names if n.startswith("StickyFault_")]
     return [n.removeprefix("Fault_") for n in set_names if n.startswith("Fault_")], sticky, len(wanted)
