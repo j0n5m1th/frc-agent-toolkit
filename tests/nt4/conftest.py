@@ -10,6 +10,7 @@ source subpackage has a folder of the same name (`access/`, `capture/`, `tools/`
 
 import gc
 import logging
+import time
 
 import ntcore
 import pytest
@@ -59,6 +60,15 @@ def allow_test_writes(monkeypatch):
     monkeypatch.delenv("NT4_READ_ONLY", raising=False)
 
 
+def _wait_for_no_clients(srv, timeout=5.0):
+    deadline = time.monotonic() + timeout
+    while srv.getConnections():
+        if time.monotonic() > deadline:
+            _log.warning("nt_server teardown: a client was still connected after %.0f s", timeout)
+            return
+        time.sleep(0.01)
+
+
 @pytest.fixture
 def nt_server(tmp_path):
     srv = ntcore.NetworkTableInstance.create()
@@ -66,6 +76,10 @@ def nt_server(tmp_path):
     srv.startServer(persist_filename=str(tmp_path / "nt.json"), listen_address="127.0.0.1", port3=0, port4=PORT)  # NT4 only
     yield srv
     session.disconnect()
+    # Destroying the client returns before the server's own threads have handled the drop. Stopping the server in the
+    # middle of that is the likeliest cause of the native abort seen in stopServer on Windows CI (master, 2026-12-21),
+    # so wait for the server to see no clients first. A wait that runs out is logged, not fatal.
+    _wait_for_no_clients(srv)
     # A publisher a test left in a reference cycle must go while its instance still exists, and the listener stops
     # before the instance does. CI on Windows once aborted natively inside destroy() (once in about 3,100 tests; 300
     # create/destroy rounds did not repeat it locally), so teardown is as gentle as ntcore allows.
