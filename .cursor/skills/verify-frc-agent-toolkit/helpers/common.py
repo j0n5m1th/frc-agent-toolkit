@@ -123,11 +123,11 @@ def pid_alive(pid: int) -> bool:
         # os.kill(pid, 0) is not a liveness check on Windows: only CTRL_* events are valid signals.
         import ctypes
 
-        kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined]
         handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
         if not handle:
             # 5 = ERROR_ACCESS_DENIED: the process exists but this user cannot query it.
-            return kernel32.GetLastError() == 5
+            return ctypes.get_last_error() == 5
         exit_code = ctypes.c_ulong()
         still_active = 259
         ok = kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code))
@@ -170,6 +170,8 @@ def stop_pid(pid: int, expected_fragment: str, timeout_s: float = 10.0) -> None:
     if not pid_alive(pid):
         return
     command = process_command(pid)
+    if expected_fragment and not command:
+        raise RuntimeError(f"Could not read the command line for pid {pid}; refusing to stop an unconfirmed process.")
     if expected_fragment and expected_fragment not in command:
         raise RuntimeError(
             f"Refusing to stop pid {pid}: command {command!r} does not contain {expected_fragment!r}."
