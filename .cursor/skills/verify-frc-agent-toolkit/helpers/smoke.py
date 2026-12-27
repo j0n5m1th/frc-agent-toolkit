@@ -47,6 +47,7 @@ def parse_run_id(launch_output: str) -> str:
 def main() -> int:
     launched = False
     run_id = ""
+    status = 1
     try:
         launch = run_helper("launch.py")
         launch_output = require_ok("launch", launch, "READY ")
@@ -63,7 +64,11 @@ def main() -> int:
         if scratch_dir(run_id).exists():
             fail(f"scratch still exists after cleanup: {scratch_dir(run_id)}")
         print(f"SMOKE_OK run_id={run_id} proof={proof}")
+        status = 0
         return 0
+    except SystemExit as exc:
+        status = exc.code if isinstance(exc.code, int) else 1
+        raise
     finally:
         if launched and run_id and scratch_dir(run_id).exists():
             cleanup = run_helper("cleanup.py", "--run-id", run_id, env={"FRC_VERIFY_RUN_ID": run_id})
@@ -71,6 +76,9 @@ def main() -> int:
             print(output, end="" if output.endswith("\n") else "\n")
             if cleanup.returncode != 0:
                 print(f"FAIL  cleanup after a failed smoke step (exit {cleanup.returncode})", file=sys.stderr)
+                status = 1
+        if status != 0:
+            raise SystemExit(status)
 
 
 if __name__ == "__main__":

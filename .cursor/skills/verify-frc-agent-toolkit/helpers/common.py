@@ -126,7 +126,8 @@ def pid_alive(pid: int) -> bool:
         kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
         handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
         if not handle:
-            return False
+            # 5 = ERROR_ACCESS_DENIED: the process exists but this user cannot query it.
+            return kernel32.GetLastError() == 5
         exit_code = ctypes.c_ulong()
         still_active = 259
         ok = kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code))
@@ -169,8 +170,7 @@ def stop_pid(pid: int, expected_fragment: str, timeout_s: float = 10.0) -> None:
     if not pid_alive(pid):
         return
     command = process_command(pid)
-    # An empty command means the lookup failed, not that the PID belongs to someone else.
-    if expected_fragment and command and expected_fragment not in command:
+    if expected_fragment and expected_fragment not in command:
         raise RuntimeError(
             f"Refusing to stop pid {pid}: command {command!r} does not contain {expected_fragment!r}."
         )
