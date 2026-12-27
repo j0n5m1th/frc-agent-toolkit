@@ -137,6 +137,15 @@ def pid_alive(pid: int) -> bool:
         os.kill(pid, 0)
     except OSError:
         return False
+    stat_path = Path(f"/proc/{pid}/stat")
+    if stat_path.is_file():
+        try:
+            stat = stat_path.read_text(encoding="utf-8", errors="replace")
+            state = stat[stat.rfind(")") + 2]
+        except (OSError, IndexError):
+            return True
+        if state == "Z":
+            return False
     return True
 
 
@@ -171,6 +180,8 @@ def stop_pid(pid: int, expected_fragment: str, timeout_s: float = 10.0) -> None:
         return
     command = process_command(pid)
     if expected_fragment and not command:
+        if not pid_alive(pid):
+            return
         raise RuntimeError(f"Could not read the command line for pid {pid}; refusing to stop an unconfirmed process.")
     if expected_fragment and expected_fragment not in command:
         raise RuntimeError(
