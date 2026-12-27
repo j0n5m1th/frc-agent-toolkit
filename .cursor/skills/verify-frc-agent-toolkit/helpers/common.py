@@ -127,7 +127,7 @@ def pid_alive(pid: int) -> bool:
         handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
         if not handle:
             # 5 = ERROR_ACCESS_DENIED: the process exists but this user cannot query it.
-            return ctypes.get_last_error() == 5
+            return ctypes.get_last_error() == 5  # type: ignore[attr-defined]
         exit_code = ctypes.c_ulong()
         still_active = 259
         ok = kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code))
