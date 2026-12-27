@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import signal
 import socket
 import subprocess
@@ -15,31 +16,45 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
 HELPERS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SKILL_DIR.parents[2]
+if not (REPO_ROOT / "functional_tests").is_dir() or not (REPO_ROOT / "plugins" / "frc").is_dir():
+    raise SystemExit(
+        f"skill directory moved; REPO_ROOT detection is wrong ({REPO_ROOT}). "
+        "Keep this skill at .cursor/skills/verify-frc-agent-toolkit/."
+    )
+
 SCRATCH_ROOT = Path(tempfile.gettempdir()) / "frc-verify"
 PROOF_ROOT = Path(tempfile.gettempdir()) / "frc-agent-toolkit-verify-proof"
 CURRENT_POINTER = SCRATCH_ROOT / "CURRENT"
 UV = os.environ.get("UV", "uv")
 
+# Product doctor FAILED lines that are normal on a verification machine with no
+# optional CTRE tools installed and no robot project in the toolkit repo root.
+EXPECTED_DOCTOR_FAILURES = frozenset({"ctre-owlet", "ctre-passerine", "sim", "vscode"})
+
+
+def venv_scripts() -> Path:
+    root = REPO_ROOT / "plugins" / "frc" / ".venv"
+    return root / ("Scripts" if os.name == "nt" else "bin")
+
 
 def python_bin() -> Path:
-    return REPO_ROOT / "plugins" / "frc" / ".venv" / "bin" / "python"
+    name = "python.exe" if os.name == "nt" else "python"
+    return venv_scripts() / name
 
 
 def frc_mcp_bin() -> Path:
-    bindir = REPO_ROOT / "plugins" / "frc" / ".venv" / "bin"
     name = "frc-mcp.exe" if os.name == "nt" else "frc-mcp"
-    return bindir / name
+    return venv_scripts() / name
 
 
 def script_bin(name: str) -> Path:
-    bindir = REPO_ROOT / "plugins" / "frc" / ".venv" / "bin"
     exe = f"{name}.exe" if os.name == "nt" else name
-    return bindir / exe
+    return venv_scripts() / exe
 
 
 def run_id_from_env() -> str | None:
@@ -64,7 +79,10 @@ def load_state(run_id: str | None = None) -> dict[str, Any]:
     if not rid and CURRENT_POINTER.is_file():
         rid = CURRENT_POINTER.read_text(encoding="utf-8").strip()
     if not rid:
-        raise SystemExit("No verification run is active. Run helpers/launch.py first, or set FRC_VERIFY_RUN_ID.")
+        raise SystemExit(
+            "No verification run is active. Run helpers/launch.py first, then pass --run-id "
+            "or set FRC_VERIFY_RUN_ID to the id Launch printed."
+        )
     path = state_path(rid)
     if not path.is_file():
         raise SystemExit(f"Missing state file {path}. Run helpers/launch.py for this run id.")
@@ -86,6 +104,16 @@ def free_port() -> int:
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         return int(sock.getsockname()[1])
+
+
+def port_is_free(port: int) -> bool:
+    with socket.socket() as sock:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            sock.bind(("127.0.0.1", port))
+        except OSError:
+            return False
+    return True
 
 
 def pid_alive(pid: int) -> bool:
@@ -137,6 +165,18 @@ def stop_pid(pid: int, expected_fragment: str, timeout_s: float = 10.0) -> None:
         time.sleep(0.2)
 
 
+def stop_process(proc: subprocess.Popen[str] | None, timeout_s: float = 10.0) -> None:
+    """Terminate a child this helper started, wait, then kill if it is still alive."""
+    if proc is None or proc.poll() is not None:
+        return
+    proc.terminate()
+    try:
+        proc.wait(timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait(timeout=5)
+
+
 def uv_run(args: list[str], *, env: dict[str, str] | None = None, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
     cmd = [UV, "run", "--project", str(REPO_ROOT / "plugins" / "frc"), "--python", "3.13", *args]
     merged = os.environ.copy()
@@ -153,17 +193,23 @@ def write_proof(run_id: str, name: str, content: str) -> Path:
     return path
 
 
-def append_proof(run_id: str, name: str, content: str) -> Path:
-    folder = proof_dir(run_id)
-    folder.mkdir(parents=True, exist_ok=True)
-    path = folder / name
-    with path.open("a", encoding="utf-8") as handle:
-        handle.write(content)
-        if not content.endswith("\n"):
-            handle.write("\n")
-    return path
+def doctor_failed_servers(text: str) -> set[str]:
+    return set(re.findall(r"^FAILED\s+(\S+)", text, flags=re.MULTILINE))
 
 
-def fail(message: str) -> None:
+def doctor_line_ok(text: str, status: str, server: str) -> bool:
+    return re.search(rf"^{re.escape(status)}\s+{re.escape(server)}\b", text, flags=re.MULTILINE) is not None
+
+
+def doctor_exit_acceptable(returncode: int, text: str) -> bool:
+    if returncode == 0:
+        return True
+    if returncode != 1:
+        return False
+    failed = doctor_failed_servers(text)
+    return bool(failed) and failed <= EXPECTED_DOCTOR_FAILURES
+
+
+def fail(message: str) -> NoReturn:
     print(f"FAIL  {message}", file=sys.stderr)
     raise SystemExit(1)

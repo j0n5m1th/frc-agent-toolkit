@@ -41,7 +41,7 @@ cd frc-agent-toolkit
 uv sync --project plugins/frc --group dev
 uv run --project plugins/frc --group dev python -m pytest -q -n 4   # about 2.5 minutes on Windows (4.5 serial)
 uv run --project plugins/frc --group dev mypy
-uv run --project plugins/frc --group dev ruff check plugins/frc tests evaluations functional_tests
+uv run --project plugins/frc --group dev ruff check plugins/frc tests evaluations functional_tests .cursor/skills/verify-frc-agent-toolkit/helpers
 ```
 
 Run from the repository root (one package: `... python -m pytest tests/systemcore -q`). Use `-n 10` at most: one NT4 port per worker. Run all three before a pull request. `frc-mcp doctor` checks your setup without touching a robot; `frc-mcp demo robot` and `frc-mcp demo log` make practice data. `functional_tests/cli.py` runs the installed servers end to end (a minute). CI runs it on Linux and macOS.

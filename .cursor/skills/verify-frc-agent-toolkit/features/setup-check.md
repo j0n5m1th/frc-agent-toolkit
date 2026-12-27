@@ -13,7 +13,7 @@ A student or mentor checks that the toolkit is installed and that each local ser
 ## How to get to it (user POV)
 
 - Run `frc-mcp --help` to see servers, `doctor`, and `demo`.
-- Run `frc-mcp doctor` in the robot project folder. Optional CTRE tools that are not installed show as FAILED; that is normal.
+- A student runs `frc-mcp doctor` in the robot project folder. Optional CTRE tools that are not installed show as FAILED; that is normal. Verification drives still run every command from the toolkit repository root and pass project folders through `SIM_PROJECT_DIR` / `VSCODE_PROJECT_DIR` / `WPILOG_DIR`.
 - Run `frc-mcp wpilog check`, `frc-mcp sim check`, or `frc-mcp vscode check` for one server.
 - `frc-mcp nt4 check`, `systemcore check`, `ctre-diag check`, and `ctre-caniv check` talk to a robot or device. Doctor skips those.
 
@@ -22,15 +22,16 @@ A student or mentor checks that the toolkit is installed and that each local ser
 Preconditions:
 
 - Launch and Doctor have succeeded for this run.
+- Stay in the toolkit repository root. Do not `cd` into the scratch project; the drive commands are repo-relative.
 - This run's practice project is at `<scratch>/project`.
 - This run's practice log is at `<scratch>/logs/practice.wpilog`.
 
 - **Ask what the command can do.** Run `uv run --project plugins/frc --python 3.13 frc-mcp --help`. Exit code `0`. Stdout contains `frc-mcp doctor` and `demo robot|log`.
 - **Drive the setup feature.** Run `uv run --project plugins/frc --python 3.13 python .cursor/skills/verify-frc-agent-toolkit/helpers/drive.py setup-check`.
-- **Run doctor.** Run `uv run --project plugins/frc --python 3.13 frc-mcp doctor`. Stdout starts with `frc-mcp doctor: looking at this computer only`. It contains `ok       wpilog`, `ok       jfr`, and `skipped  nt4:`. Exit code may be `1` when optional CTRE tools or a cwd robot project are missing.
-- **Check the practice log.** Run `WPILOG_DIR=<scratch>/logs uv run --project plugins/frc --python 3.13 frc-mcp wpilog check practice.wpilog`. Exit code `0` and stdout contains `30.0 s`.
-- **Check simulation setup.** Run `SIM_PROJECT_DIR=<scratch>/project uv run --project plugins/frc --python 3.13 frc-mcp sim check`. Exit code `0` and stdout contains `would run:`.
-- **Check the VS Code server setup.** Run `VSCODE_PROJECT_DIR=<scratch>/project uv run --project plugins/frc --python 3.13 frc-mcp vscode check`. Exit code `0` and stdout contains `(team `.
+- **Run doctor.** Run `uv run --project plugins/frc --python 3.13 frc-mcp doctor`. Stdout starts with `frc-mcp doctor: looking at this computer only`. It reports `wpilog` and `jfr` as ok and `nt4` as skipped, ignoring column padding. Pass only when the exit code is `0`, or when it is `1` and every FAILED server is one of `ctre-owlet`, `ctre-passerine`, `sim`, `vscode`.
+- **Check the practice log.** Set `WPILOG_DIR` to this run's logs folder, then run `uv run --project plugins/frc --python 3.13 frc-mcp wpilog check practice.wpilog`. Exit code `0` and stdout contains the practice-log duration `30.0 s`.
+- **Check simulation setup.** Set `SIM_PROJECT_DIR` to this run's project folder, then run `uv run --project plugins/frc --python 3.13 frc-mcp sim check`. Exit code `0` and stdout contains `would run:`.
+- **Check the VS Code server setup.** Set `VSCODE_PROJECT_DIR` to this run's project folder, then run `uv run --project plugins/frc --python 3.13 frc-mcp vscode check`. Exit code `0` and stdout contains `(team `.
 - **Proof.** `drive.py` writes `setup-check.json` and `setup-check.txt` with each command's exit code and stdout. Success prints `DRIVE_OK feature=setup-check`.
 
 ## Gotchas

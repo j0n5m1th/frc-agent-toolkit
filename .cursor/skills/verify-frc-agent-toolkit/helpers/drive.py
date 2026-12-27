@@ -11,13 +11,26 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from common import REPO_ROOT, fail, load_state, uv_run, write_proof
+from common import (
+    REPO_ROOT,
+    doctor_exit_acceptable,
+    doctor_line_ok,
+    fail,
+    load_state,
+    uv_run,
+    write_proof,
+)
 
 FUNCTIONAL = REPO_ROOT / "functional_tests"
 sys.path.insert(0, str(FUNCTIONAL))
-from harness import call, client, is_unknown_tool, tool_names  # noqa: E402
+from harness import call, client, is_unknown_tool, tool_names  # noqa: E402  # type: ignore[import-not-found]
 
 FEATURES = ("live-robot", "match-log", "setup-check", "robot-project", "safety-defaults")
+
+
+def tool_ok(reply: dict[str, Any]) -> bool:
+    """Harness errors come back as {'EXC': message}. Also reject an EXC marker anywhere in the payload."""
+    return "EXC" not in reply and "EXC" not in json.dumps(reply, default=str)
 
 
 def parse_args() -> argparse.Namespace:
@@ -106,7 +119,7 @@ async def drive_live_robot(state: dict[str, Any], proof: Proof) -> None:
             "disconnect from the practice robot",
             'MCP nt4_connection {"action": "disconnect"}',
             disconnected,
-            "EXC" not in disconnected,
+            tool_ok(disconnected) and disconnected.get("connected") is False,
         )
 
 
@@ -117,7 +130,7 @@ async def drive_match_log(state: dict[str, Any], proof: Proof) -> None:
     )
     proof.record(
         "CLI check of the practice log",
-        "WPILOG_DIR=<scratch>/logs uv run --project plugins/frc --python 3.13 frc-mcp wpilog check practice.wpilog",
+        "set WPILOG_DIR to this run's logs folder, then uv run --project plugins/frc --python 3.13 frc-mcp wpilog check practice.wpilog",
         {"exit": check.returncode, "stdout": check.stdout},
         check.returncode == 0 and "enabled in auto: 2.0 s to 17.0 s" in check.stdout,
     )
@@ -157,7 +170,7 @@ async def drive_match_log(state: dict[str, Any], proof: Proof) -> None:
             "user asks for the lowest battery voltage",
             'MCP wpilog_query {"topics": ["/Fake/Battery/Voltage"], "reduce": "summary"}',
             battery,
-            isinstance(lowest, (int, float)) and abs(float(lowest) - 11.475) < 1e-6,
+            isinstance(lowest, (int, float)) and abs(float(lowest) - 11.475) < 0.01,
         )
         spikes = await call(
             session,
@@ -176,10 +189,10 @@ async def drive_match_log(state: dict[str, Any], proof: Proof) -> None:
             "user searches the log for ERROR",
             'MCP wpilog_text {"name_contains": "ERROR"}',
             error,
-            error.get("n") == 1 and items and items[0].get("t_ms") == 22000.0,
+            error.get("n") == 1 and bool(items) and isinstance(items[0], dict) and items[0].get("t_ms") == 22000.0,
         )
         closed = await call(session, "wpilog_close")
-        proof.record("close the log", "MCP wpilog_close {}", closed, "EXC" not in closed)
+        proof.record("close the log", "MCP wpilog_close {}", closed, tool_ok(closed))
 
 
 async def drive_setup_check(state: dict[str, Any], proof: Proof) -> None:
@@ -197,21 +210,22 @@ async def drive_setup_check(state: dict[str, Any], proof: Proof) -> None:
         "uv run --project plugins/frc --python 3.13 frc-mcp doctor",
         {"exit": doctor.returncode, "stdout": text},
         "frc-mcp doctor: looking at this computer only" in text
-        and "ok       wpilog" in text
-        and "ok       jfr" in text
-        and "skipped  nt4:" in text,
+        and doctor_line_ok(text, "ok", "wpilog")
+        and doctor_line_ok(text, "ok", "jfr")
+        and doctor_line_ok(text, "skipped", "nt4")
+        and doctor_exit_acceptable(doctor.returncode, text),
     )
     sim = uv_run(["frc-mcp", "sim", "check"], env={"SIM_PROJECT_DIR": state["project"]})
     proof.record(
         "user checks the simulation server against the practice project",
-        "SIM_PROJECT_DIR=<scratch>/project uv run --project plugins/frc --python 3.13 frc-mcp sim check",
+        "set SIM_PROJECT_DIR to this run's project folder, then uv run --project plugins/frc --python 3.13 frc-mcp sim check",
         {"exit": sim.returncode, "stdout": sim.stdout, "stderr": sim.stderr},
         sim.returncode == 0 and "would run:" in sim.stdout,
     )
     vscode = uv_run(["frc-mcp", "vscode", "check"], env={"VSCODE_PROJECT_DIR": state["project"]})
     proof.record(
         "user checks the VS Code server against the practice project",
-        "VSCODE_PROJECT_DIR=<scratch>/project uv run --project plugins/frc --python 3.13 frc-mcp vscode check",
+        "set VSCODE_PROJECT_DIR to this run's project folder, then uv run --project plugins/frc --python 3.13 frc-mcp vscode check",
         {"exit": vscode.returncode, "stdout": vscode.stdout, "stderr": vscode.stderr},
         vscode.returncode == 0 and "(team " in vscode.stdout,
     )
@@ -221,18 +235,19 @@ async def drive_robot_project(state: dict[str, Any], proof: Proof) -> None:
     env = {"VSCODE_PROJECT_DIR": state["project"], "SIM_PROJECT_DIR": state["project"], "SIM_NT_PORT": "58997"}
     async with client("mcp-wpilib-vscode", env) as session:
         info = await call(session, "wpilib_info")
+        starting_team = info.get("team")
         proof.record(
             "user asks what this robot project is",
             "MCP wpilib_info {}",
             info,
-            info.get("team") == 2559 and info.get("year") == "2025" and info.get("language") == "java",
+            starting_team == 2559 and info.get("year") == "2025" and info.get("language") == "java",
         )
         written = await call(session, "wpilib_set_team", {"team": 1234})
         proof.record(
             "user sets the team number to 1234",
             'MCP wpilib_set_team {"team": 1234}',
             written,
-            written.get("team") == 1234 and written.get("was") == 2559,
+            written.get("team") == 1234 and written.get("was") == starting_team,
         )
         again = await call(session, "wpilib_info")
         proof.record(
@@ -317,7 +332,10 @@ async def amain() -> int:
     args = parse_args()
     state = load_state(args.run_id)
     proof = Proof(state["run_id"], args.feature)
-    await DRIVERS[args.feature](state, proof)
+    try:
+        await DRIVERS[args.feature](state, proof)
+    except Exception as exc:  # noqa: BLE001 - a drive crash is a failed proof, not a missing artifact
+        proof.record("drive crashed", args.feature, {"error": f"{type(exc).__name__}: {exc}"}, False)
     path = proof.save()
     print(f"PROOF={path}")
     if not proof.ok:

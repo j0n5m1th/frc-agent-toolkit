@@ -10,6 +10,9 @@ from pathlib import Path
 
 from common import (
     REPO_ROOT,
+    doctor_exit_acceptable,
+    doctor_failed_servers,
+    doctor_line_ok,
     fail,
     frc_mcp_bin,
     load_state,
@@ -28,6 +31,13 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-id", default=os.environ.get("FRC_VERIFY_RUN_ID"))
     return parser.parse_args()
+
+
+def stream_detail(result_stdout: str, result_stderr: str, returncode: int) -> str:
+    text = result_stdout.strip() or result_stderr.strip()
+    if text:
+        return text.splitlines()[0]
+    return f"exit={returncode}"
 
 
 def main() -> int:
@@ -49,7 +59,7 @@ def main() -> int:
     py = python_bin()
     check("venv python exists", py.is_file(), str(py))
     version = uv_run(["python", "-c", "import sys; print(sys.version.split()[0])"])
-    check("python is 3.13", version.returncode == 0 and version.stdout.strip().startswith("3.13"), version.stdout.strip())
+    check("python is 3.13", version.returncode == 0 and version.stdout.strip().startswith("3.13"), version.stdout.strip() or f"exit={version.returncode}")
 
     for name in ("frc-mcp", "mcp-wpilib-nt4", "mcp-wpilib-wpilog", "mcp-wpilib-sim", "mcp-wpilib-vscode"):
         path = frc_mcp_bin() if name == "frc-mcp" else script_bin(name)
@@ -80,7 +90,7 @@ def main() -> int:
     check(
         "nt4 check reaches this run's practice robot",
         nt4.returncode == 0 and "Connected. Discovered" in nt4.stdout,
-        nt4.stdout.strip().replace("\n", " | "),
+        nt4.stdout.strip().replace("\n", " | ") or nt4.stderr.strip() or f"exit={nt4.returncode}",
     )
 
     log_check = uv_run(
@@ -90,17 +100,21 @@ def main() -> int:
     check(
         "wpilog check reads this run's practice log",
         log_check.returncode == 0 and "30.0 s" in log_check.stdout,
-        log_check.stdout.strip().splitlines()[0] if log_check.stdout.strip() else log_check.stderr.strip(),
+        stream_detail(log_check.stdout, log_check.stderr, log_check.returncode),
     )
 
     doctor = uv_run(["frc-mcp", "doctor"])
     doctor_text = doctor.stdout + doctor.stderr
-    # Product doctor exits 1 on a machine without optional CTRE tools or a robot project in cwd.
-    # That is documented as normal. Require the local servers that do not need those extras.
+    failed = doctor_failed_servers(doctor_text)
     check("frc-mcp doctor ran", "frc-mcp doctor:" in doctor_text, f"exit={doctor.returncode}")
-    check("doctor reports wpilog ok", "ok       wpilog" in doctor_text)
-    check("doctor reports jfr ok", "ok       jfr" in doctor_text)
-    check("doctor skipped nt4 (network)", "skipped  nt4:" in doctor_text)
+    check("doctor reports wpilog ok", doctor_line_ok(doctor_text, "ok", "wpilog"), doctor.stdout.strip() or f"exit={doctor.returncode}")
+    check("doctor reports jfr ok", doctor_line_ok(doctor_text, "ok", "jfr"), doctor.stdout.strip() or f"exit={doctor.returncode}")
+    check("doctor skipped nt4 (network)", doctor_line_ok(doctor_text, "skipped", "nt4"), doctor.stdout.strip() or f"exit={doctor.returncode}")
+    check(
+        "doctor exit is 0 or only expected optional failures",
+        doctor_exit_acceptable(doctor.returncode, doctor_text),
+        f"exit={doctor.returncode} failed={sorted(failed)}",
+    )
 
     report = {
         "run_id": run_id,

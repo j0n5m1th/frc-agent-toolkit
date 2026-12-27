@@ -24,6 +24,7 @@ Preconditions:
 - Launch wrote a minimal project with team `2559`, year `2025`, language `java`, and vendordep PathplannerLib `2025.1.1`.
 - Doctor has printed `DOCTOR_OK`.
 - `VSCODE_ALLOW_DEPLOY` is unset. This journey does not deploy or run Gradle.
+- Use a fresh Launch scratch project. If a previous `robot-project` drive already set the team to `1234`, run Cleanup and Launch again instead of retrying against the mutated folder.
 
 - **Drive the project feature.** Run `uv run --project plugins/frc --python 3.13 python .cursor/skills/verify-frc-agent-toolkit/helpers/drive.py robot-project`. The helper starts `mcp-wpilib-vscode` and `mcp-wpilib-sim` over stdio through `functional_tests.harness.client`, with `VSCODE_PROJECT_DIR` and `SIM_PROJECT_DIR` set to this run's project.
 - **Read project facts.** The user asks what this project is. MCP `wpilib_info` with `{}`. Reply `team` is `2559`, `year` is `2025`, `language` is `java`.
@@ -40,3 +41,4 @@ Preconditions:
 - This journey does not start Gradle. `sim_start` and `wpilib_run` need a real wrapper and a JDK that can build. If a later run starts a sim, stop it before Cleanup and never leave port 5810 occupied.
 - The scratch project is a stand-in for a team robot project. A passing run does not prove a full WPILib build or deploy.
 - If the scratch project is missing, report failure. Do not invent project facts from the helper source.
+- A retry against the same scratch folder after a partial drive sees team `1234` already. That is leftover mutation, not a product regression. Launch a new run.

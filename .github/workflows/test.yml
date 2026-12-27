@@ -34,9 +34,11 @@ jobs:
       - name: Install
         run: uv sync --project plugins/frc --group dev --frozen --python 3.13
       - name: Lint
-        run: uv run --project plugins/frc --group dev --python 3.13 ruff check plugins/frc tests evaluations functional_tests
+        run: uv run --project plugins/frc --group dev --python 3.13 ruff check plugins/frc tests evaluations functional_tests .cursor/skills/verify-frc-agent-toolkit/helpers
       - name: Type check
         run: uv run --project plugins/frc --group dev --python 3.13 mypy
+      - name: Type check verification helpers
+        run: MYPYPATH=functional_tests uv run --project plugins/frc --group dev --python 3.13 mypy --config-file mypy.ini --follow-imports=silent .cursor/skills/verify-frc-agent-toolkit/helpers
 
   test:
     name: Tests (${{ matrix.os }})
@@ -67,6 +69,15 @@ jobs:
         # (CreateProcess), which cannot run a batch file. Linux and macOS use a shell script.
         if: runner.os != 'Windows'
         run: uv run --project plugins/frc --group dev --python 3.13 python functional_tests/cli.py --target fake
+      - name: Verification skill smoke
+        # Same helpers an agent uses: isolated demo robot, doctor, one mapped feature, cleanup.
+        if: runner.os != 'Windows'
+        run: |
+          uv run --project plugins/frc --python 3.13 python .cursor/skills/verify-frc-agent-toolkit/helpers/launch.py | tee /tmp/verify-launch.txt
+          export FRC_VERIFY_RUN_ID="$(awk -F= '/^RUN_ID=/{print $2}' /tmp/verify-launch.txt | tail -1)"
+          uv run --project plugins/frc --python 3.13 python .cursor/skills/verify-frc-agent-toolkit/helpers/doctor.py
+          uv run --project plugins/frc --python 3.13 python .cursor/skills/verify-frc-agent-toolkit/helpers/drive.py live-robot
+          uv run --project plugins/frc --python 3.13 python .cursor/skills/verify-frc-agent-toolkit/helpers/cleanup.py
 
   plugin-validate:
     name: Plugin validate (advisory)

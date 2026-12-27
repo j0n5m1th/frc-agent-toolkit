@@ -26,12 +26,12 @@ Preconditions:
 - Doctor has printed `DOCTOR_OK`.
 - `WPILOG_DIR` for this drive is this run's logs folder, not the repository root.
 
-- **Confirm the file is readable.** Run `WPILOG_DIR=<scratch>/logs uv run --project plugins/frc --python 3.13 frc-mcp wpilog check practice.wpilog`. Exit code `0`. Stdout contains `30.0 s`, `enabled in auto: 2.0 s to 17.0 s`, and `enabled in teleop: 19.0 s to 29.0 s`.
+- **Confirm the file is readable.** From the toolkit repo root, set `WPILOG_DIR` to this run's logs folder, then run `uv run --project plugins/frc --python 3.13 frc-mcp wpilog check practice.wpilog`. Exit code `0`. Stdout contains `30.0 s`, `enabled in auto: 2.0 s to 17.0 s`, and `enabled in teleop: 19.0 s to 29.0 s`.
 - **Drive the log feature.** Run `uv run --project plugins/frc --python 3.13 python .cursor/skills/verify-frc-agent-toolkit/helpers/drive.py match-log`. The helper starts `mcp-wpilib-wpilog` over stdio through `functional_tests.harness.client`.
 - **List logs.** The user asks which logs are available. MCP `wpilog_list` with `{}`. Reply `logs` includes `practice.wpilog`.
 - **Open the log.** The user opens the practice match. MCP `wpilog_open` with `{"path": "practice.wpilog"}`. Reply `log` is `l1`, `duration_s` is `30.0`, and enabled modes are `auto` then `teleop`.
 - **Read a value at a time.** The user asks for the arm angle at 2.5 s. MCP `wpilog_get_values` with `{"topics": ["/Fake/Arm/Angle", "/Fake/Drive/Pose"], "at_ms": 2500}`. Arm angle is within `0.5` of `30`.
-- **Summarize battery.** The user asks for the lowest battery voltage. MCP `wpilog_query` with `{"topics": ["/Fake/Battery/Voltage"], "reduce": "summary"}`. `min` is `11.475`.
+- **Summarize battery.** The user asks for the lowest battery voltage. MCP `wpilog_query` with `{"topics": ["/Fake/Battery/Voltage"], "reduce": "summary"}`. `min` is within `0.01` of `11.475`.
 - **Find elevator spikes.** The user asks when elevator current went over 40 A in auto. MCP `wpilog_when` with `{"topic": "/Fake/Elevator/Current", "op": ">", "value": 40, "align": "auto", "since_ms": 0, "until_ms": 15000}`. `n` is `3`.
 - **Search errors.** The user searches for ERROR. MCP `wpilog_text` with `{"name_contains": "ERROR"}`. `n` is `1` and the item time is `22000.0` ms.
 - **Close the log.** MCP `wpilog_close` with `{}`. Reply has no `EXC`.

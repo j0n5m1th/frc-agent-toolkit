@@ -33,7 +33,7 @@ Preconditions:
 - **Read values.** The user asks for the gain and arm angle. MCP `nt4_get_values` with `{"topics": ["/Fake/Tunable/Gain", "/Fake/Arm/Angle"]}`. `/Fake/Tunable/Gain` value is `2.0`. `/Fake/Arm/Angle` is a number.
 - **Read the chooser.** The user asks what the Auto Chooser says. MCP `nt4_get_widgets` with `{"bases": ["/Fake/Auto Chooser"]}`. Reply text includes `Left`, `Center`, and `Right`.
 - **Disconnect.** MCP `nt4_connection` with `{"action": "disconnect"}`. Reply has no `EXC`.
-- **Proof.** `drive.py` writes `live-robot.json` and `live-robot.txt` under `$TMPDIR/frc-agent-toolkit-verify-proof/<run-id>/`. Both files show the CLI check and each MCP reply. Success prints `DRIVE_OK feature=live-robot`.
+- **Proof.** `drive.py` writes `live-robot.json` and `live-robot.txt` under `<temp>/frc-agent-toolkit-verify-proof/<run-id>/`, where `<temp>` is `tempfile.gettempdir()` (`/tmp` when `TMPDIR` is unset on Linux). Both files show the CLI check and each MCP reply. Success prints `DRIVE_OK feature=live-robot`.
 
 ## Gotchas
 
