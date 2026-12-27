@@ -59,6 +59,8 @@ def main() -> int:
             if pid_alive(pid):
                 stop_error = f"practice robot pid {pid} is still alive after stop"
                 robot_not_stopped = True
+    except (KeyboardInterrupt, SystemExit):
+        raise
     except Exception as exc:  # noqa: BLE001 - cleanup must still write a report and remove scratch
         stop_error = str(exc)
         robot_not_stopped = True

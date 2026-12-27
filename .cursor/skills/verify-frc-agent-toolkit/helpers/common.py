@@ -119,6 +119,19 @@ def port_is_free(port: int) -> bool:
 def pid_alive(pid: int) -> bool:
     if pid <= 0:
         return False
+    if os.name == "nt":
+        # os.kill(pid, 0) is not a liveness check on Windows: only CTRL_* events are valid signals.
+        import ctypes
+
+        kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+        handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return False
+        exit_code = ctypes.c_ulong()
+        still_active = 259
+        ok = kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code))
+        kernel32.CloseHandle(handle)
+        return bool(ok) and exit_code.value == still_active
     try:
         os.kill(pid, 0)
     except OSError:
@@ -156,7 +169,8 @@ def stop_pid(pid: int, expected_fragment: str, timeout_s: float = 10.0) -> None:
     if not pid_alive(pid):
         return
     command = process_command(pid)
-    if expected_fragment and expected_fragment not in command:
+    # An empty command means the lookup failed, not that the PID belongs to someone else.
+    if expected_fragment and command and expected_fragment not in command:
         raise RuntimeError(
             f"Refusing to stop pid {pid}: command {command!r} does not contain {expected_fragment!r}."
         )

@@ -28,9 +28,18 @@ from harness import call, client, is_unknown_tool, tool_names  # noqa: E402  # t
 FEATURES = ("live-robot", "match-log", "setup-check", "robot-project", "safety-defaults")
 
 
+def has_exc(value: Any) -> bool:
+    """True when the harness error key EXC appears on this value or inside a nested object."""
+    if isinstance(value, dict):
+        return "EXC" in value or any(has_exc(item) for item in value.values())
+    if isinstance(value, list):
+        return any(has_exc(item) for item in value)
+    return False
+
+
 def tool_ok(reply: dict[str, Any]) -> bool:
     """Harness errors come back as {'EXC': message}."""
-    return "EXC" not in reply
+    return not has_exc(reply)
 
 
 def parse_args() -> argparse.Namespace:

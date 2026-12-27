@@ -66,7 +66,11 @@ def main() -> int:
         return 0
     finally:
         if launched and run_id and scratch_dir(run_id).exists():
-            run_helper("cleanup.py", "--run-id", run_id, env={"FRC_VERIFY_RUN_ID": run_id})
+            cleanup = run_helper("cleanup.py", "--run-id", run_id, env={"FRC_VERIFY_RUN_ID": run_id})
+            output = (cleanup.stdout or "") + (cleanup.stderr or "")
+            print(output, end="" if output.endswith("\n") else "\n")
+            if cleanup.returncode != 0:
+                print(f"FAIL  cleanup after a failed smoke step (exit {cleanup.returncode})", file=sys.stderr)
 
 
 if __name__ == "__main__":
