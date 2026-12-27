@@ -48,15 +48,15 @@ def wait_for_listen(log_path: Path, port: int, robot: subprocess.Popen[str], tim
     deadline = time.monotonic() + timeout_s
     needle = f"fake robot listening on 127.0.0.1:{port}"
     while time.monotonic() < deadline:
+        if log_path.is_file():
+            text = log_path.read_text(encoding="utf-8", errors="replace")
+            if needle in text:
+                return text
         if robot.poll() is not None:
             text = log_path.read_text(encoding="utf-8", errors="replace") if log_path.is_file() else ""
             raise RuntimeError(
                 f"practice robot exited with {robot.returncode} before listening on port {port}. Log:\n{text}"
             )
-        if log_path.is_file():
-            text = log_path.read_text(encoding="utf-8", errors="replace")
-            if needle in text:
-                return text
         time.sleep(0.1)
     text = log_path.read_text(encoding="utf-8", errors="replace") if log_path.is_file() else ""
     raise RuntimeError(f"practice robot did not print {needle!r} within {timeout_s:.0f}s. Log:\n{text}")
@@ -74,6 +74,8 @@ def start_robot(port: int, run_id: str, persistence: Path, scratch: Path, robot_
         "--persistence-file",
         str(persistence),
     ]
+    if robot_log.exists():
+        robot_log.unlink()
     log_handle = robot_log.open("w", encoding="utf-8")
     robot = subprocess.Popen(
         robot_cmd,
@@ -121,7 +123,9 @@ def main() -> int:
         )
         record(f"$ uv sync --project plugins/frc --group dev --python 3.13\nexit={sync.returncode}")
         if sync.returncode != 0:
-            write_proof(run_id, "launch.txt", "\n".join(transcript) + "\n" + sync.stdout + sync.stderr)
+            record(sync.stdout)
+            record(sync.stderr)
+            write_proof(run_id, "launch.txt", "\n".join(transcript) + "\n")
             fail(f"uv sync failed:\n{sync.stdout}\n{sync.stderr}")
 
         if not frc_mcp_bin().is_file():
@@ -238,7 +242,9 @@ def main() -> int:
             stop_process(robot)
             if log_handle is not None:
                 log_handle.close()
-            write_proof(run_id, "launch.txt", "\n".join(transcript) + "\n")
+            launch_proof = proof / "launch.txt"
+            if not launch_proof.is_file():
+                write_proof(run_id, "launch.txt", "\n".join(transcript) + "\n")
 
 
 if __name__ == "__main__":

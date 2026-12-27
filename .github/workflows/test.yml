@@ -71,13 +71,8 @@ jobs:
         run: uv run --project plugins/frc --group dev --python 3.13 python functional_tests/cli.py --target fake
       - name: Verification skill smoke
         # Same helpers an agent uses: isolated demo robot, doctor, one mapped feature, cleanup.
-        if: runner.os != 'Windows'
-        run: |
-          uv run --project plugins/frc --python 3.13 python .cursor/skills/verify-frc-agent-toolkit/helpers/launch.py | tee /tmp/verify-launch.txt
-          export FRC_VERIFY_RUN_ID="$(awk -F= '/^RUN_ID=/{print $2}' /tmp/verify-launch.txt | tail -1)"
-          uv run --project plugins/frc --python 3.13 python .cursor/skills/verify-frc-agent-toolkit/helpers/doctor.py
-          uv run --project plugins/frc --python 3.13 python .cursor/skills/verify-frc-agent-toolkit/helpers/drive.py live-robot
-          uv run --project plugins/frc --python 3.13 python .cursor/skills/verify-frc-agent-toolkit/helpers/cleanup.py
+        # Runs on Linux, macOS, and Windows so teardown is exercised on every student platform.
+        run: uv run --project plugins/frc --group dev --python 3.13 python .cursor/skills/verify-frc-agent-toolkit/helpers/smoke.py
 
   plugin-validate:
     name: Plugin validate (advisory)

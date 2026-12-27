@@ -37,7 +37,7 @@ Preconditions:
 ## Gotchas
 
 - Doctor FAILED for `ctre-owlet` or `ctre-passerine` on a machine without those tools is expected. Do not install CTRE tools just to make doctor exit 0.
-- Doctor FAILED for `sim` or `vscode` when the current folder is the toolkit repo is expected: the repo is not a robot project. Point `SIM_PROJECT_DIR` and `VSCODE_PROJECT_DIR` at this run's scratch project.
+- Doctor FAILED for `sim` or `vscode` when the current folder is the toolkit repo is expected: the repo is not a robot project. That doctor miss does not skip the later drive steps. Point `SIM_PROJECT_DIR` and `VSCODE_PROJECT_DIR` at this run's scratch project and require those checks to exit 0.
 - Doctor skipping `nt4` is not proof that the practice robot is reachable. Use `frc-mcp nt4 check --host 127.0.0.1 --port <port>`.
 - `sim check` and `vscode check` need a JDK the project can use. If Java is missing, report failure with the check output. Do not skip the check and mark the feature verified.
 - Do not run `systemcore check` or `ctre-diag check` against a discovered real device during a default verification run.

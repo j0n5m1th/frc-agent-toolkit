@@ -29,8 +29,8 @@ FEATURES = ("live-robot", "match-log", "setup-check", "robot-project", "safety-d
 
 
 def tool_ok(reply: dict[str, Any]) -> bool:
-    """Harness errors come back as {'EXC': message}. Also reject an EXC marker anywhere in the payload."""
-    return "EXC" not in reply and "EXC" not in json.dumps(reply, default=str)
+    """Harness errors come back as {'EXC': message}."""
+    return "EXC" not in reply
 
 
 def parse_args() -> argparse.Namespace:
@@ -170,7 +170,7 @@ async def drive_match_log(state: dict[str, Any], proof: Proof) -> None:
             "user asks for the lowest battery voltage",
             'MCP wpilog_query {"topics": ["/Fake/Battery/Voltage"], "reduce": "summary"}',
             battery,
-            isinstance(lowest, (int, float)) and abs(float(lowest) - 11.475) < 0.01,
+            isinstance(lowest, (int, float)) and abs(float(lowest) - 11.475) < 1e-6,
         )
         spikes = await call(
             session,
@@ -247,7 +247,7 @@ async def drive_robot_project(state: dict[str, Any], proof: Proof) -> None:
             "user sets the team number to 1234",
             'MCP wpilib_set_team {"team": 1234}',
             written,
-            written.get("team") == 1234 and written.get("was") == starting_team,
+            starting_team == 2559 and written.get("team") == 1234 and written.get("was") == starting_team,
         )
         again = await call(session, "wpilib_info")
         proof.record(

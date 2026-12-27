@@ -12,6 +12,7 @@ import sys
 from common import (
     CURRENT_POINTER,
     load_state,
+    pid_alive,
     proof_dir,
     scratch_dir,
     stop_pid,
@@ -49,11 +50,18 @@ def main() -> int:
     run_id = str(state["run_id"])
     pid = robot_pid_from_state(state)
     stop_error = ""
+    robot_not_stopped = pid is None
     try:
-        if pid is not None:
+        if pid is None:
+            stop_error = "state.json has no usable robot_pid"
+        else:
             stop_pid(pid, "demo")
-    except (SystemExit, OSError) as exc:
+            if pid_alive(pid):
+                stop_error = f"practice robot pid {pid} is still alive after stop"
+                robot_not_stopped = True
+    except Exception as exc:  # noqa: BLE001 - cleanup must still write a report and remove scratch
         stop_error = str(exc)
+        robot_not_stopped = True
     finally:
         scratch = scratch_dir(run_id)
         if scratch.is_dir():
@@ -67,14 +75,15 @@ def main() -> int:
         "run_id": run_id,
         "stopped_pid": pid,
         "stop_error": stop_error,
+        "robot_not_stopped": robot_not_stopped,
         "scratch_removed": not scratch.exists(),
         "proof_dir": str(proof),
         "proof_files": surviving,
     }
     write_proof(run_id, "cleanup.json", json.dumps(report, indent=2) + "\n")
     print(json.dumps(report, indent=2))
-    if stop_error:
-        print(f"FAIL  could not stop practice robot: {stop_error}", file=sys.stderr)
+    if stop_error or robot_not_stopped:
+        print(f"FAIL  could not stop practice robot: {stop_error or 'robot_pid missing'}", file=sys.stderr)
         return 1
     if not surviving:
         print("FAIL  proof artifacts missing after cleanup", file=sys.stderr)

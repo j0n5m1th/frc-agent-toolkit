@@ -58,6 +58,8 @@ Doctor answers "is this instance worth driving?" It checks: venv Python 3.13, in
 
 `frc-mcp doctor` passes only when its exit code is 0, or when it exits 1 and every `FAILED` server is one of the known optional misses on a verification machine: `ctre-owlet`, `ctre-passerine`, `sim`, `vscode`. `ok wpilog` and `ok jfr` are required either way. A FAILED `wpilog` or `jfr` line is a real failure.
 
+Doctor runs from the toolkit repo root, so `sim` and `vscode` usually FAIL there because that folder is not a robot project. That doctor miss is expected. The setup-check drive still requires `frc-mcp sim check` and `frc-mcp vscode check` to exit 0 after `SIM_PROJECT_DIR` and `VSCODE_PROJECT_DIR` point at this run's scratch project.
+
 Doctor writes `doctor.txt` and `doctor.json` into the proof directory. Success ends with `DOCTOR_OK`.
 
 Never drive a practice robot, port, or scratch folder that this run did not start.
@@ -135,6 +137,7 @@ All helpers live in `.cursor/skills/verify-frc-agent-toolkit/helpers/` and are e
 | Doctor | `uv run --project plugins/frc --python 3.13 python .cursor/skills/verify-frc-agent-toolkit/helpers/doctor.py` |
 | Drive | `uv run --project plugins/frc --python 3.13 python .cursor/skills/verify-frc-agent-toolkit/helpers/drive.py <feature>` |
 | Cleanup | `uv run --project plugins/frc --python 3.13 python .cursor/skills/verify-frc-agent-toolkit/helpers/cleanup.py` |
+| Smoke | `uv run --project plugins/frc --group dev --python 3.13 python .cursor/skills/verify-frc-agent-toolkit/helpers/smoke.py` |
 
 `<feature>` is one of `live-robot`, `match-log`, `setup-check`, `robot-project`, `safety-defaults`. Always pass `--run-id <id>` from Launch output when `FRC_VERIFY_RUN_ID` is unset. Helpers can also read `<temp>/frc-verify/CURRENT`, a one-line file Launch writes with the latest run id; do not guess a run id from leftover proof folders.
 

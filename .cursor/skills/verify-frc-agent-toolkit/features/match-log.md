@@ -31,7 +31,7 @@ Preconditions:
 - **List logs.** The user asks which logs are available. MCP `wpilog_list` with `{}`. Reply `logs` includes `practice.wpilog`.
 - **Open the log.** The user opens the practice match. MCP `wpilog_open` with `{"path": "practice.wpilog"}`. Reply `log` is `l1`, `duration_s` is `30.0`, and enabled modes are `auto` then `teleop`.
 - **Read a value at a time.** The user asks for the arm angle at 2.5 s. MCP `wpilog_get_values` with `{"topics": ["/Fake/Arm/Angle", "/Fake/Drive/Pose"], "at_ms": 2500}`. Arm angle is within `0.5` of `30`.
-- **Summarize battery.** The user asks for the lowest battery voltage. MCP `wpilog_query` with `{"topics": ["/Fake/Battery/Voltage"], "reduce": "summary"}`. `min` is within `0.01` of `11.475`.
+- **Summarize battery.** The user asks for the lowest battery voltage. MCP `wpilog_query` with `{"topics": ["/Fake/Battery/Voltage"], "reduce": "summary"}`. `min` is within `1e-6` of `11.475`.
 - **Find elevator spikes.** The user asks when elevator current went over 40 A in auto. MCP `wpilog_when` with `{"topic": "/Fake/Elevator/Current", "op": ">", "value": 40, "align": "auto", "since_ms": 0, "until_ms": 15000}`. `n` is `3`.
 - **Search errors.** The user searches for ERROR. MCP `wpilog_text` with `{"name_contains": "ERROR"}`. `n` is `1` and the item time is `22000.0` ms.
 - **Close the log.** MCP `wpilog_close` with `{}`. Reply has no `EXC`.

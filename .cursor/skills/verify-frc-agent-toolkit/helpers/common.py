@@ -128,7 +128,19 @@ def pid_alive(pid: int) -> bool:
 
 def process_command(pid: int) -> str:
     if os.name == "nt":
-        return ""
+        try:
+            out = subprocess.check_output(
+                [
+                    "powershell",
+                    "-NoProfile",
+                    "-Command",
+                    f"(Get-CimInstance Win32_Process -Filter 'ProcessId={pid}').CommandLine",
+                ],
+                text=True,
+            )
+        except (subprocess.CalledProcessError, FileNotFoundError, OSError):
+            return ""
+        return out.strip()
     cmdline = Path(f"/proc/{pid}/cmdline")
     if cmdline.is_file():
         return cmdline.read_bytes().replace(b"\x00", b" ").decode("utf-8", "replace").strip()
@@ -144,8 +156,8 @@ def stop_pid(pid: int, expected_fragment: str, timeout_s: float = 10.0) -> None:
     if not pid_alive(pid):
         return
     command = process_command(pid)
-    if expected_fragment and command and expected_fragment not in command:
-        raise SystemExit(
+    if expected_fragment and expected_fragment not in command:
+        raise RuntimeError(
             f"Refusing to stop pid {pid}: command {command!r} does not contain {expected_fragment!r}."
         )
     if os.name == "nt":
