@@ -264,10 +264,24 @@ def plugin_skill_start_counts() -> tuple[int, int]:
     return len(texts) - gated, len(texts)
 
 
+def evaluations_readme_skill_count_pairs(text: str) -> list[tuple[int, int]]:
+    """`X of the Y` pairs in sentences that talk about skills starting. Other counts in the file are ignored."""
+    pairs: list[tuple[int, int]] = []
+    for sentence in re.split(r"(?<=[.!?])\s+", text):
+        if re.search(r"skills?", sentence, re.I) and re.search(r"\bstart", sentence, re.I):
+            pairs.extend((int(started), int(of_total)) for started, of_total in re.findall(r"(\d+) of the (\d+)", sentence))
+    return pairs
+
+
 def test_evaluations_readme_skill_counts_match_the_plugin():
-    """`X of the Y` in the evaluations README is a skill count, so it has to match the plugin."""
+    """`X of the Y` in a skill-start sentence of the evaluations README has to match the plugin."""
     can_start, total = plugin_skill_start_counts()
     assert total > 0 and 0 < can_start <= total
     text = (ROOT / "evaluations" / "README.md").read_text(encoding="utf-8")
-    stale = [(int(started), int(of_total)) for started, of_total in re.findall(r"(\d+) of the (\d+)", text) if (int(started), int(of_total)) != (can_start, total)]
+    stale = [pair for pair in evaluations_readme_skill_count_pairs(text) if pair != (can_start, total)]
     assert not stale, f"evaluations/README.md says {stale} skills can start; the plugin has {can_start} of the {total}"
+
+
+def test_the_evaluations_skill_count_guard_ignores_unrelated_pairs():
+    assert evaluations_readme_skill_count_pairs("2 of the 3 servers were measured.") == []
+    assert evaluations_readme_skill_count_pairs("when 8 skills could start by themselves; now 9 of the 13 can") == [(9, 13)]
