@@ -172,8 +172,7 @@ def test_test_yml_reruns_pytest_only_after_the_windows_ntcore_abort():
     run = run_tests_script()
     # One first $PYTEST is normal. --lf or a second $PYTEST is a rerun.
     reruns = "--lf" in run or len(re.findall(r"\$PYTEST\b", run)) > 1
-    if not reruns:
-        return
+    assert reruns, "the Windows ntcore abort rerun was removed"
     for marker in NTCORE_ABORT_MARKERS:
         assert marker in run, f"a pytest rerun must check the abort signature ({marker})"
     assert "RUNNER_OS" in run and "Windows" in run, "the abort rerun is Windows-only"

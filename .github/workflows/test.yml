@@ -84,7 +84,8 @@ jobs:
             && grep -F -q "nt_server" "$LOG"; then
             echo "::warning::Windows ntcore abort in nt_server teardown; rerunning last-failed tests once"
             $PYTEST --lf
-            exit $?
+            # set -e is on, so a failed rerun already stops the step. This line runs only after success.
+            exit 0
           fi
           exit "$status"
       - name: Functional tests
