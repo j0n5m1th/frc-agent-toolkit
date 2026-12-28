@@ -291,7 +291,9 @@ def test_the_skills_doc_servers_column_matches_each_skill_needs_line():
     assert set(rows) == set(skills)
     problems = []
     for name, skill in skills.items():
-        cell = [part.strip() for part in rows[name].strip().strip("|").split("|")][2]
+        parts = [part.strip() for part in rows[name].strip().strip("|").split("|")]
+        assert len(parts) == 3, name  # a dropped Servers cell or a stray | names the skill, instead of IndexError
+        cell = parts[2]
         need_req, need_opt = needs_servers(skill)
         table_req, table_opt = table_servers(cell)
         missing_req = sorted(need_req - table_req)
