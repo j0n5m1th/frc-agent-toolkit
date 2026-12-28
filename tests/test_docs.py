@@ -255,3 +255,19 @@ def test_the_skills_doc_lists_every_skill_and_marks_the_ones_the_user_starts():
     assert set(rows) == set(skills)  # a new skill is added to the table, a removed one is dropped from it
     for name, skill in skills.items():
         assert ("**You start it.**" in rows[name]) == ("disable-model-invocation: true" in skill), name
+
+
+def plugin_skill_start_counts() -> tuple[int, int]:
+    """Skills the model may start by itself, and the total, from the skills folder and `disable-model-invocation`."""
+    texts = [path.read_text(encoding="utf-8") for path in (PLUGIN / "skills").glob("*/SKILL.md")]
+    gated = sum("disable-model-invocation: true" in text for text in texts)
+    return len(texts) - gated, len(texts)
+
+
+def test_evaluations_readme_skill_counts_match_the_plugin():
+    """`X of the Y` in the evaluations README is a skill count, so it has to match the plugin."""
+    can_start, total = plugin_skill_start_counts()
+    assert total > 0 and 0 < can_start <= total
+    text = (ROOT / "evaluations" / "README.md").read_text(encoding="utf-8")
+    stale = [(int(started), int(of_total)) for started, of_total in re.findall(r"(\d+) of the (\d+)", text) if (int(started), int(of_total)) != (can_start, total)]
+    assert not stale, f"evaluations/README.md says {stale} skills can start; the plugin has {can_start} of the {total}"
