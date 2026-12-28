@@ -267,9 +267,9 @@ def test_each_feature_drive_represents_required_commands_and_assertions():
         )
         evidence = drive_evidence(functions[drivers[feature]])
         missing = [item for item in required if not item_represented(item, evidence)]
+        required_cli = [item for item in required if item.startswith("frc-mcp") and ":" not in item]
+        if evidence["incomplete_uv_run"] and required_cli:
+            problems.append(f"{feature}: a uv_run argv list has a non-constant element")
         if missing:
-            detail = f"{feature}: {missing}"
-            if evidence["incomplete_uv_run"]:
-                detail += " (a uv_run argv list has a non-constant element)"
-            problems.append(detail)
+            problems.append(f"{feature}: {missing}")
     assert not problems, "drive.py is missing feature-file checks:\n" + "\n".join(problems)
