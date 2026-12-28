@@ -1,6 +1,6 @@
 # The log server: more
 
-Several logs on one clock, Driver Station logs, the limits and troubleshooting. Setting up and the everyday workflow are in [WPILOG.md](WPILOG.md).
+Several logs on one clock, Driver Station logs, compressed logs, the limits and troubleshooting. Setting up and the everyday workflow are in [WPILOG.md](WPILOG.md).
 
 ## Several logs on one clock
 
@@ -41,6 +41,16 @@ Time zero is when the Driver Station started the log. Try: "When did the battery
 - The Driver Station log and the robot log use different clocks. Use `wpilog_sync`.
 - For the older CTRE PDP, the reader keeps the 8 bits per channel that AdvantageScope reads, so a channel over about 32 A may read wrong. REV PDH channels use all 10 bits.
 
+## Compressed logs
+
+A `.wpilogxz` is a normal `.wpilog` inside an XZ file. The server unpacks it in memory when you open it and writes nothing to disk. Every tool gives the same answers as for the plain log.
+
+- **Memory.** The unpacked log stays in memory until you close it (about its unpacked size, and twice that for a moment while it opens). A plain `.wpilog` is read from disk instead.
+- **Size limit.** `WPILOG_MAX_MB` counts the *unpacked* size. The server stops unpacking there, so a small file cannot fill your memory.
+- **"Never closed" warning.** AdvantageKit ends the file only when the robot program shuts down cleanly. Switching the robot off leaves it open, so most match logs show this warning. AdvantageKit saves what it has every 0.25 s, so usually only the last moment is missing. A log still being recorded looks the same.
+- **Damaged files.** What comes before the damage is kept, and the log is marked cut short.
+- **Tested on** generated files and on real AdvantageKit logs compressed the way AdvantageKit does it, not yet on a `.wpilogxz` from a real robot.
+
 ## Limits
 
 A log still being recorded can grow after you open it: queries keep answering from the records that were there when you opened it. If the file is replaced or gets shorter, queries on it fail with a message to open it again, instead of mixing old and new data. Opening a changed file again reads it fresh (under a new id, because the old index is dropped) and warns once that earlier answers came from the old file.
@@ -53,13 +63,13 @@ A reply that is not a full answer carries a `status`: `no_match` (nothing was fo
 
 Settings are in [SETTINGS](SETTINGS.md#every-other-setting) (`WPILOG_DIR`, `WPILOG_MAX_MB`, `WPILOG_TOOLSET`).
 
-- Only `.wpilog`, `.dslog` and `.dsevents` files inside `WPILOG_DIR` open. Other paths, extensions and outside symlinks are refused.
-- A file bigger than `WPILOG_MAX_MB` (default 2048 MB) is refused.
+- Only `.wpilog`, `.wpilogxz` (or `.wpilog.xz`), `.dslog` and `.dsevents` files inside `WPILOG_DIR` open. Other paths, extensions and outside symlinks are refused.
+- A file bigger than `WPILOG_MAX_MB` (default 2048 MB) is refused. For a compressed log, that is its unpacked size.
 - At most 4 logs are open at once. Close one with `wpilog_close` (core: reconnect to close all).
 - `WPILOG_TOOLSET=core` hides `wpilog_diff`, `wpilog_sync`, `wpilog_close` and the extra checks (`wpilog_power`, `wpilog_mechanism`, `wpilog_correlate`, `wpilog_pose`): about 2.4k tokens of definitions instead of 3.9k.
 - A log cut short (power lost while logging) opens with a warning. Everything before the cut is readable.
 
-**Time.** Opening reads the whole file once. Measured on a laptop: about 25 seconds for a 230 MB log with 15 million updates, and about 9 seconds for a real 225 MB log with 5.3 million. Topics with 2,000 updates or fewer are read in that pass; the first question about a busier topic reads the file again (about 6 seconds); later ones are instant.
+**Time.** Opening reads the whole file once. Measured on a laptop: about 25 seconds for a 230 MB log with 15 million updates, and about 9 seconds for a real 225 MB log with 5.3 million. Topics with 2,000 updates or fewer are read in that pass; the first question about a busier topic reads the file again (about 6 seconds); later ones are instant. A compressed log takes a few seconds more: a 55 MB `.wpilogxz` (191 MB unpacked, real AdvantageKit logs joined together, 5.9 million updates) opened in 18 seconds, the plain log in 14.
 
 ## Troubleshooting
 
@@ -67,6 +77,8 @@ Settings are in [SETTINGS](SETTINGS.md#every-other-setting) (`WPILOG_DIR`, `WPIL
 |---|---|
 | `No log named ... under ...` | The file is not under `WPILOG_DIR`. Use `wpilog_list` to see what the server can see |
 | `outside the folders this server may read` | The path is outside `WPILOG_DIR`. Set it to the folder with your logs |
+| `is not a readable XZ file` | The name ends in `.wpilogxz`, but the file is not compressed, or its start is damaged |
+| `unpacks to more than ... MB` | The log is bigger than `WPILOG_MAX_MB` once unpacked. Raise it if you have the memory |
 | `is not a valid WPILOG file` | Not a WPILib data log, or damaged |
 | `Cannot align to 'auto'` | The log never shows the robot enabled in that mode. Use `align=start`, or read `enabled` in `wpilog_open` |
 | `not in this log` for a topic | Wrong name. Use `wpilog_topics` with `name_contains` |

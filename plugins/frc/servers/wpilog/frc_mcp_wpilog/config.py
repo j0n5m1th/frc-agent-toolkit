@@ -1,6 +1,6 @@
 """Settings of the log server (WPILOG_*), read at call time. The list is in docs/SETTINGS.md.
 
-WPILOG_DIR names the folders logs may be read from (`.wpilog`, `.dslog`, `.dsevents`); nothing outside them is ever opened. Name
+WPILOG_DIR names the folders logs may be read from (`.wpilog`, `.wpilogxz`, `.dslog`, `.dsevents`); nothing outside them is ever opened. Name
 one explicitly: the default is the folder the server started in, which may be a huge tree such as the home folder.
 WPILOG_TOOLSET=core hides `wpilog_diff`, `wpilog_close` and `wpilog_sync`.
 """
@@ -22,7 +22,7 @@ from frc_mcp_core.settings import Capability, env_megabytes, nonblank
 from frc_mcp_core.toolset import Toolset
 from frc_mcp_wpilib.wpilog_writer import SUFFIX
 
-from . import dslog
+from . import dslog, xzlog
 from .errors import WPILogError
 
 FOLDERS = AllowedFolders("WPILOG_DIR", WPILogError)  # the shared rule for which folders may be read from
@@ -30,7 +30,7 @@ FOLDERS = AllowedFolders("WPILOG_DIR", WPILogError)  # the shared rule for which
 DEFAULT_MAX_MB = 2048
 
 # Logs elsewhere (a USB stick, the Driver Station's folder) are read only with this on. The plugin turns it on and Claude Code asks the person before each such call
-# (`frc-mcp hook ask-outside`); the server still opens only `.wpilog`, `.dslog` and `.dsevents` files, read-only.
+# (`frc-mcp hook ask-outside`); the server still opens only `.wpilog`, `.wpilogxz`, `.dslog` and `.dsevents` files, read-only.
 OUTSIDE = Capability("WPILOG_ALLOW_OUTSIDE", "Reading logs outside the project folder", WPILogError, why="in the plugin, turn on \"Read logs from other folders\"; it asks you before each such read", getenv=nonblank, expects="1 or 0")
 
 
@@ -60,7 +60,7 @@ def max_log_bytes() -> int:
 
 
 def _is_log(file_name: str) -> bool:
-    return file_name.lower().endswith((SUFFIX, *dslog.SUFFIXES))
+    return file_name.lower().endswith((SUFFIX, *xzlog.SUFFIXES, *dslog.SUFFIXES))
 
 
 def search_roots(folder: str | None) -> list[Path]:
@@ -79,7 +79,7 @@ def search_roots(folder: str | None) -> list[Path]:
 
 
 def find_logs(roots: list[Path] | None = None, name_contains: str | None = None) -> list[Path]:
-    """Every `.wpilog` and Driver Station session under the roots (a few folders deep), newest first.
+    """Every `.wpilog`, compressed `.wpilogxz` and Driver Station session under the roots (a few folders deep), newest first.
 
     A Driver Station session is listed once, by its `.dslog` (or its `.dsevents` when it has no `.dslog`)."""
     found: list[Path] = []
@@ -99,13 +99,13 @@ def find_logs(roots: list[Path] | None = None, name_contains: str | None = None)
 
 
 def resolve_log(name: str) -> Path:
-    """The file a user-given name or path refers to, checked to be a `.wpilog` inside an allowed folder.
+    """The file a user-given name or path refers to, checked to be a log inside an allowed folder.
     Raises WPILogError: wrong suffix, path outside the allowed folders, missing or ambiguous name, or over WPILOG_MAX_MB.
     """
     roots = log_roots()
     where = ", ".join(str(r) for r in roots)
     if not _is_log(name):
-        raise WPILogError(f"Only {SUFFIX}, {dslog.DSLOG} and {dslog.DSEVENTS} files can be opened; {name!r} is not one.")
+        raise WPILogError(f"Only {SUFFIX}, {xzlog.SUFFIX}, {dslog.DSLOG} and {dslog.DSEVENTS} files can be opened; {name!r} is not one.")
     given = expanded(name, WPILogError)
 
     def same(p: Path) -> bool:  # a session is listed by one of its two files; either name finds it

@@ -1,6 +1,7 @@
 """The controller's log folder: listing it, and the rules that choose what may be pruned.
 /home/systemcore/logs holds `.hoot` files (CTRE Phoenix, one folder per session) and `.wpilog` files (`WPILIB_<UTC date>_<time>`,
-or `WPILIB_TBD_<hex>` when the clock was not set). The controller's clock is often wrong (no RTC, NTP off), so age comes from
+or `WPILIB_TBD_<hex>` when the clock was not set). AdvantageKit names its logs `akit_<yy-MM-dd_HH-mm-ss>[_<event>_<match>]`, in the
+controller's own time zone, and compresses them (`.wpilogxz`) unless told not to. The controller's clock is often wrong (no RTC, NTP off), so age comes from
 the name where it has one, and file dates are only a fallback.
 """
 
@@ -20,6 +21,8 @@ Kind = Literal["wpilog", "hoot", "other"]
 
 _WPILOG = re.compile(r"WPILIB_(\d{8})_(\d{6})")
 _STAMP = re.compile(r"(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})")
+_AKIT = re.compile(r"^akit_(\d{2})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})")  # a two-digit year; `akit_<hex>` until the clock is set
+_WPILOG_SUFFIXES = (".wpilog", ".wpilogxz", ".wpilog.xz")
 
 
 @dataclass(frozen=True)
@@ -38,7 +41,7 @@ class Entry:
 
 def kind_of(name: str) -> Kind:
     lower = name.lower()
-    if lower.endswith(".wpilog"):
+    if lower.endswith(_WPILOG_SUFFIXES):
         return "wpilog"
     if lower.endswith(".hoot"):
         return "hoot"
@@ -46,12 +49,14 @@ def kind_of(name: str) -> Kind:
 
 
 def name_time(path: str) -> float | None:
-    """The time in a log's name (the file's, else its folder's), as UTC seconds; None for `TBD` and other names."""
+    """The time in a log's name (the file's, else its folder's), as UTC seconds; None for `TBD` and other names.
+    An AdvantageKit name is in local time, so it can be off by the time zone: good enough to order logs by."""
     for part in reversed(path.split("/")):
-        if (m := _WPILOG.search(part) or _STAMP.search(part)) is None:
+        akit = _AKIT.search(part)
+        if (m := akit or _WPILOG.search(part) or _STAMP.search(part)) is None:
             continue
         try:
-            return datetime.strptime("".join(m.groups()), "%Y%m%d%H%M%S").replace(tzinfo=UTC).timestamp()
+            return datetime.strptime(("20" if akit else "") + "".join(m.groups()), "%Y%m%d%H%M%S").replace(tzinfo=UTC).timestamp()
         except ValueError:
             return None
     return None

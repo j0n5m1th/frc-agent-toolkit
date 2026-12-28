@@ -19,7 +19,7 @@ For contributors. The per-server notes: what each server is made of and why. The
 - **`NumberRows` keeps match logs small.** A list of `(int, float)` tuples costs about 120 bytes a row; two `array`s cost 16. Number topics are a read-only sequence built on the fly over arrays; everything else stays a list. Callers only index, slice, iterate and compare.
 - **One lock for shared state.** The row caches and the process-wide schema registries are shared between tool threads, so one re-entrant `logfile.LOCK` serializes that work (it is CPU-bound anyway). **Lock order: `LOCK`, then `OpenLogs._lock`, never the other way round.** Nothing in `store.py` calls `release` or `make` while holding its own lock.
 - **`wpilog_sync` makes a view, not a copy.** A `SyncedLog` puts several logs on one clock and holds no rows of its own, so views do not count toward the open-log limit. Neither `LogFile` nor `SyncedLog` inherits from the other: query code is typed against the `LogLike` protocol.
-- **Read-only, inside `WPILOG_DIR`.** The path must resolve inside an allowed folder and end in `.wpilog`, `.dslog` or `.dsevents`, and a size limit stops a huge file opening by accident.
+- **Read-only, inside `WPILOG_DIR`.** The path must resolve inside an allowed folder and end in `.wpilog`, `.wpilogxz`, `.dslog` or `.dsevents`, and a size limit stops a huge file opening by accident. A compressed log is unpacked a piece at a time and stopped at that limit, so its size on disk does not matter.
 
 ## Systemcore (`frc_mcp_systemcore`)
 

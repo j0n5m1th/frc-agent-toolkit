@@ -47,7 +47,7 @@ def _check_folders() -> int:
     for path in found[:50]:
         print(f"  {path.name}  ({path.stat().st_size / 2**20:.1f} MB)")
     if not found:
-        print("  No .wpilog files found. Set WPILOG_DIR to the folder that has them.")
+        print("  No .wpilog or .wpilogxz files found. Set WPILOG_DIR to the folder that has them.")
     elif notice := config.default_root_notice():
         print(f"  Note: {notice}")
     return 0

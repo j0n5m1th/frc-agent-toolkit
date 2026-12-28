@@ -76,6 +76,20 @@ def test_names_give_a_time_and_kind():
     assert [logs.kind_of(n) for n in ("a.wpilog", "B.HOOT", "c.txt")] == ["wpilog", "hoot", "other"]
 
 
+def test_advantagekit_logs_are_wpilogs_with_the_time_in_their_name():
+    assert [logs.kind_of(n) for n in ("a.wpilogxz", "A.WPILOGXZ", "a.wpilog.xz", "a.xz")] == ["wpilog", "wpilog", "wpilog", "other"]
+    at = datetime(2027, 3, 14, 15, 30, tzinfo=UTC).timestamp()
+    assert logs.name_time("akit_27-03-14_15-30-00_nhgrs_q12.wpilogxz") == logs.name_time("akit_27-03-14_15-30-00.wpilog") == at
+    assert logs.name_time("akit_5cea53a9e89d6e79.wpilogxz") is None and logs.name_time("akit_27-13-99_15-30-00.wpilogxz") is None
+
+
+def test_pruning_counts_plain_and_compressed_logs_together():
+    now, items = entries(("new.wpilogxz", 1, 1, False), ("mid.wpilog", 1, 2, False), ("old.wpilogxz", 1, 3, False), ("busy.wpilogxz", 1, 4, True))
+    chosen = logs.select_prune(items, kind="wpilog", keep_newest=2, max_total_bytes=None, older_than_s=None, now=now)
+    assert [e.path for e in chosen] == ["old.wpilogxz"]
+    assert logs.select_prune(items, kind="other", keep_newest=1, max_total_bytes=None, older_than_s=None, now=now) == []
+
+
 @pytest.mark.parametrize("path,ok", [("a.wpilog", True), ("d/e.hoot", True), ("../x", False), ("/etc/passwd", False), ("a/../b", False),
                                     ("a b", False), ("a;rm", False), ("", False), ("$(x)", False)])
 def test_only_plain_relative_paths_are_used(path, ok):

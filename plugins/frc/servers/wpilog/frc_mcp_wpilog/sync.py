@@ -195,6 +195,7 @@ class SyncedLog:
         self.skipped_records = sum(p.skipped_records for p in parts.values())
         self.skipped_reasons = {k: sum(p.skipped_reasons.get(k, 0) for p in parts.values()) for k in ("unknown_entry", "decode")}
         self.cut_short = any(p.cut_short for p in parts.values())
+        self.not_closed = any(p.not_closed for p in parts.values())
         self.derived: dict[str, Any] = {}
         self.schemas: dict[str, bytes] = {}
         for part in parts.values():
