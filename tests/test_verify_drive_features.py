@@ -141,12 +141,14 @@ def _call_name(node: ast.Call) -> str | None:
 
 
 def _joined_string_list(node: ast.AST) -> str | None:
+    """Join a uv_run argv list. None if any element is not a constant string."""
     if not isinstance(node, ast.List):
         return None
     parts: list[str] = []
     for elt in node.elts:
-        if isinstance(elt, ast.Constant) and isinstance(elt.value, str):
-            parts.append(elt.value)
+        if not (isinstance(elt, ast.Constant) and isinstance(elt.value, str)):
+            return None
+        parts.append(elt.value)
     return " ".join(parts) if parts else None
 
 
@@ -160,6 +162,7 @@ def _literal(node: ast.AST) -> Any:
 def drive_evidence(fn: ast.AsyncFunctionDef) -> dict[str, Any]:
     """Collect the executable commands, tool calls, and assertion strings in one drive_* function."""
     uv_commands: list[str] = []
+    incomplete_uv_run = False
     call_tools: list[str] = []
     call_args: list[Any] = []
     empty_calls = False
@@ -174,6 +177,8 @@ def drive_evidence(fn: ast.AsyncFunctionDef) -> dict[str, Any]:
             command = _joined_string_list(node.args[0])
             if command:
                 uv_commands.append(command)
+            else:
+                incomplete_uv_run = True
         elif name == "call" and len(node.args) >= 2 and isinstance(node.args[1], ast.Constant):
             call_tools.append(str(node.args[1].value))
             if len(node.args) == 2:
@@ -193,6 +198,7 @@ def drive_evidence(fn: ast.AsyncFunctionDef) -> dict[str, Any]:
                     assertion_strings.append(sub.value)
     return {
         "uv_commands": uv_commands,
+        "incomplete_uv_run": incomplete_uv_run,
         "call_tools": call_tools,
         "call_args": call_args,
         "empty_calls": empty_calls,
@@ -209,9 +215,12 @@ def item_represented(item: str, evidence: dict[str, Any]) -> bool:
     if item.startswith("frc-mcp") and ":" not in item:
         return any(item in command for command in evidence["uv_commands"])
     if TOOL.fullmatch(item):
-        return item in evidence["call_tools"] or in_assertion
+        if item in evidence["call_tools"]:
+            return True
+        # safety-defaults names listed tools in the tools/list assertion, not a call.
+        return bool(evidence["lists_tools"]) and in_assertion
     if SERVER.fullmatch(item):
-        return item in evidence["clients"] or in_assertion
+        return item in evidence["clients"]
     if item == "tools/list":
         return bool(evidence["lists_tools"])
     if item == "{}":
@@ -259,5 +268,8 @@ def test_each_feature_drive_represents_required_commands_and_assertions():
         evidence = drive_evidence(functions[drivers[feature]])
         missing = [item for item in required if not item_represented(item, evidence)]
         if missing:
-            problems.append(f"{feature}: {missing}")
+            detail = f"{feature}: {missing}"
+            if evidence["incomplete_uv_run"]:
+                detail += " (a uv_run argv list has a non-constant element)"
+            problems.append(detail)
     assert not problems, "drive.py is missing feature-file checks:\n" + "\n".join(problems)
