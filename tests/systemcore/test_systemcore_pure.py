@@ -81,6 +81,7 @@ def test_advantagekit_logs_are_wpilogs_with_the_time_in_their_name():
     at = datetime(2027, 3, 14, 15, 30, tzinfo=UTC).timestamp()
     assert logs.name_time("akit_27-03-14_15-30-00_nhgrs_q12.wpilogxz") == logs.name_time("akit_27-03-14_15-30-00.wpilog") == at
     assert logs.name_time("akit_5cea53a9e89d6e79.wpilogxz") is None and logs.name_time("akit_27-13-99_15-30-00.wpilogxz") is None
+    assert logs.name_time("2027-03-14_15-30-00/akit_27-02-31_25-99-00.wpilogxz") == at  # an impossible date: the folder's counts
 
 
 def test_pruning_counts_plain_and_compressed_logs_together():

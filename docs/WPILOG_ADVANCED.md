@@ -78,6 +78,7 @@ Settings are in [SETTINGS](SETTINGS.md#every-other-setting) (`WPILOG_DIR`, `WPIL
 | `No log named ... under ...` | The file is not under `WPILOG_DIR`. Use `wpilog_list` to see what the server can see |
 | `outside the folders this server may read` | The path is outside `WPILOG_DIR`. Set it to the folder with your logs |
 | `is not a readable XZ file` | The name ends in `.wpilogxz`, but the file is not compressed, or its start is damaged |
+| `needs more than 256 MB of memory to unpack` | It was packed with unusual `xz` settings. Unpack it, or pack it again with a normal preset |
 | `unpacks to more than ... MB` | The log is bigger than `WPILOG_MAX_MB` once unpacked. Raise it if you have the memory |
 | `is not a valid WPILOG file` | Not a WPILib data log, or damaged |
 | `Cannot align to 'auto'` | The log never shows the robot enabled in that mode. Use `align=start`, or read `enabled` in `wpilog_open` |

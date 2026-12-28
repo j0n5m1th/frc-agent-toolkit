@@ -169,7 +169,7 @@ def test_unpacking_stops_at_the_size_limit(tmp_path, monkeypatch):
     monkeypatch.setattr(xzlog.lzma, "LZMADecompressor", Counting)
     with pytest.raises(WPILogError, match="unpacks to more than 1 MB, over the WPILOG_MAX_MB limit"):
         load(config.resolve_log(path.name))
-    assert unpacked <= 2**20 + 2**12  # it stopped there, it did not unpack the rest first
+    assert unpacked <= 2**20 + xzlog._PIECE_BYTES  # it stopped there, it did not unpack the rest first
 
 
 def test_a_file_that_asks_for_a_huge_decoder_is_refused(tmp_path):
@@ -178,9 +178,9 @@ def test_a_file_that_asks_for_a_huge_decoder_is_refused(tmp_path):
     raw = path.read_bytes()
     assert xzlog.unpack(path, len(raw), 2**20).ended
     limited = pytest.MonkeyPatch()
-    limited.setattr(xzlog, "_DECODER_BYTES", 2**19)  # below what the file asks for, instead of building a file that needs 256 MB
+    limited.setattr(xzlog, "_DECODER_BYTES", 2**20)  # below what the file asks for, instead of building a file that needs 256 MB
     try:
-        with pytest.raises(WPILogError, match="not a readable XZ file"):
+        with pytest.raises(WPILogError, match="needs more than 1 MB of memory to unpack"):
             xzlog.unpack(path, len(raw), 2**20)
     finally:
         limited.undo()

@@ -105,7 +105,7 @@ def resolve_log(name: str) -> Path:
     roots = log_roots()
     where = ", ".join(str(r) for r in roots)
     if not _is_log(name):
-        raise WPILogError(f"Only {SUFFIX}, {xzlog.SUFFIX}, {dslog.DSLOG} and {dslog.DSEVENTS} files can be opened; {name!r} is not one.")
+        raise WPILogError(f"Only {', '.join((SUFFIX, *xzlog.SUFFIXES, dslog.DSLOG))} and {dslog.DSEVENTS} files can be opened; {name!r} is not one.")
     given = expanded(name, WPILogError)
 
     def same(p: Path) -> bool:  # a session is listed by one of its two files; either name finds it

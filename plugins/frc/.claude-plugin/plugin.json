@@ -46,7 +46,7 @@
     "read_outside_logs": {
       "type": "boolean",
       "title": "Read logs from other folders",
-      "description": "On: the assistant may open a .wpilog or Driver Station log, or list a folder of them, outside the project folder (for example a USB stick). Claude Code asks you first, each time. Reading only, and only log files.",
+      "description": "On: the assistant may open a .wpilog, .wpilogxz or Driver Station log, or list a folder of them, outside the project folder (for example a USB stick). Claude Code asks you first, each time. Reading only, and only log files.",
       "default": true
     },
     "allow_record": {

@@ -47,6 +47,8 @@ def unpack(path: Path, size: int, limit: int) -> Unpacked:
                 data += decoder.decompress(packed, _PIECE_BYTES)
             except lzma.LZMAError as e:
                 if not data:
+                    if "Memory usage limit" in str(e):  # liblzma has no error type of its own for this
+                        raise WPILogError(f"{path.name} needs more than {_DECODER_BYTES >> 20} MB of memory to unpack. Pack it again with a normal `xz` preset (0 to 9).") from e
                     raise WPILogError(f"{path.name} is not a readable XZ file ({e}).") from e
                 damaged = True
                 break

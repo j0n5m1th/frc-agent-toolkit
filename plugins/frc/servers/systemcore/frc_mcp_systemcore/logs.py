@@ -58,7 +58,7 @@ def name_time(path: str) -> float | None:
         try:
             return datetime.strptime(("20" if akit else "") + "".join(m.groups()), "%Y%m%d%H%M%S").replace(tzinfo=UTC).timestamp()
         except ValueError:
-            return None
+            continue  # an impossible date (a wrong clock): the folder's name may still have a real one
     return None
 
 

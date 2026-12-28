@@ -94,7 +94,8 @@ It prints the fingerprint, says whether the OS image changed, and asks you to ty
 
 - the newest file of each kind stays (`.wpilog` and `.wpilogxz` are one kind), and so does any file being written now;
 - by default only files **already downloaded here at the same size** are deleted;
-- it is a **dry run** unless `dry_run=false`, which needs `SYSTEMCORE_ALLOW_PRUNE=1` and `expect_count` equal to what the dry run showed.
+- it is a **dry run** unless `dry_run=false`, which needs `SYSTEMCORE_ALLOW_PRUNE=1` and `expect_count` equal to what the dry run showed;
+- a deleted log cannot be brought back, `.wpilogxz` included.
 
 The Systemcore clock is usually wrong (**seen**: no battery clock, no NTP). Ages come from file names, AdvantageKit names (`akit_27-03-14_15-30-00...`) included, and `WPILIB_TBD_...` files fall back to the file date, so prefer `keep_newest` or `max_total_gb` for those.
 

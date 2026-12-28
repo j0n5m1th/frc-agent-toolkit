@@ -78,7 +78,7 @@ async def test_tools_that_need_a_log_say_so_before_one_is_open(client):
 
 
 async def test_bad_requests_become_clear_tool_errors(client):
-    with pytest.raises(ToolError, match="Only .wpilog, .wpilogxz, .dslog and .dsevents files"):
+    with pytest.raises(ToolError, match="Only .wpilog, .wpilogxz, .wpilog.xz, .dslog and .dsevents files"):
         await call(client, "wpilog_open", {"path": "sample.txt"})
     with pytest.raises(ToolError, match="No log named"):
         await call(client, "wpilog_open", {"path": "missing.wpilog"})
