@@ -264,12 +264,22 @@ def plugin_skill_start_counts() -> tuple[int, int]:
     return len(texts) - gated, len(texts)
 
 
+SKILL_COUNT_HINT = re.compile(r"\bgated\b|\bungated\b|invoc|by (?:itself|themselves)|\bstart(?:s|ed|ing)?\b", re.I)
+SKILL_COUNT_PAIR = re.compile(r"(\d+) of the (\d+)")
+
+
 def evaluations_readme_skill_count_pairs(text: str) -> list[tuple[int, int]]:
-    """`X of the Y` pairs in sentences that talk about skills starting. Other counts in the file are ignored."""
+    """`X of the Y` pairs whose clause, or a neighbour in the same sentence, talks about skill counts."""
     pairs: list[tuple[int, int]] = []
     for sentence in re.split(r"(?<=[.!?])\s+", text):
-        if re.search(r"skills?", sentence, re.I) and re.search(r"\bstart", sentence, re.I):
-            pairs.extend((int(started), int(of_total)) for started, of_total in re.findall(r"(\d+) of the (\d+)", sentence))
+        clauses = [clause for clause in re.split(r"[,;:()]", sentence) if clause.strip()]
+        for index, clause in enumerate(clauses):
+            found = SKILL_COUNT_PAIR.findall(clause)
+            if not found:
+                continue
+            nearby = " ".join(clauses[max(0, index - 1) : index + 2])
+            if re.search(r"skills?", nearby, re.I) and SKILL_COUNT_HINT.search(nearby):
+                pairs.extend((int(started), int(of_total)) for started, of_total in found)
     return pairs
 
 
@@ -285,3 +295,6 @@ def test_evaluations_readme_skill_counts_match_the_plugin():
 def test_the_evaluations_skill_count_guard_ignores_unrelated_pairs():
     assert evaluations_readme_skill_count_pairs("2 of the 3 servers were measured.") == []
     assert evaluations_readme_skill_count_pairs("when 8 skills could start by themselves; now 9 of the 13 can") == [(9, 13)]
+    assert evaluations_readme_skill_count_pairs("the plugin has 23 skills and 9 of the 13 are ungated") == [(9, 13)]
+    assert evaluations_readme_skill_count_pairs("Skill startup is 560 of the 2500 token cap.") == []
+    assert evaluations_readme_skill_count_pairs("With skills loaded at startup, 2 of the 3 servers were measured.") == []
