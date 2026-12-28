@@ -62,17 +62,31 @@ jobs:
       - name: Install
         run: uv sync --project plugins/frc --group dev --frozen --python 3.13
       - name: Run tests
-        # ntcore sometimes aborts the whole Python process when a test's server stops (Windows runners only, about once
-        # in 3,000 tests; it never repeats locally). That kills a pytest-xdist worker and fails the build for a test that
-        # is fine. So a failed run is followed by one rerun of just the tests that failed (--lf): a crash that does not
-        # repeat goes green with a warning, and a real failure fails twice and stays red.
+        # ntcore sometimes aborts the whole Python process in nt_server teardown (Windows runners only, about once
+        # in 3,000 tests; it never repeats locally). The log shows `Fatal Python error: Aborted`. That kills a
+        # pytest-xdist worker and fails the build for a test that is fine. --lf is allowed only when the first
+        # log matches that abort, and only on Windows. Any other failure stays red.
+        # --lf needs pytest's last-failed cache, so this job leaves the cache plugin on. release.yml and
+        # flake-hunt.yml still pass -p no:cacheprovider; they never rerun.
         shell: bash
         run: |
           PYTEST="uv run --project plugins/frc --group dev --python 3.13 python -m pytest -q -n 4"
-          if ! $PYTEST; then
-            echo "::warning::Some tests failed; rerunning only those once to tell a flaky crash from a real failure"
-            $PYTEST --lf
+          LOG="${RUNNER_TEMP:-.}/pytest-first.log"
+          set +e
+          $PYTEST 2>&1 | tee "$LOG"
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -eq 0 ]; then
+            exit 0
           fi
+          if [ "${RUNNER_OS}" = "Windows" ] \
+            && grep -F -q "Fatal Python error: Aborted" "$LOG" \
+            && grep -F -q "nt_server" "$LOG"; then
+            echo "::warning::Windows ntcore abort in nt_server teardown; rerunning last-failed tests once"
+            $PYTEST --lf
+            exit $?
+          fi
+          exit "$status"
       - name: Functional tests
         # Starts each installed server over stdio. --target fake never looks for a real Systemcore.
         # Windows is skipped: the CTRE stand-ins are .cmd files, and the tool runner starts a program with no shell

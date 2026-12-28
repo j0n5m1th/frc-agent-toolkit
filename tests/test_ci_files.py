@@ -114,3 +114,74 @@ def test_ci_pytest_workers_stay_within_the_nt4_port_ceiling():
         assert counts, f"{name} does not run the suite with -n"
         over = [n for n in counts if n > ceiling]
         assert not over, f"{name} uses -n {over}; the NT4 tests allow {ceiling}"
+
+
+# Full-suite pytest in CI. Skip the versions-only check and the NT4 flake-hunt loop.
+SUITE_PYTEST = re.compile(r"python -m pytest\b(?![^\n]*tests/(?:test_versions\.py|nt4\b))[^\n]*")
+# Flags every full-suite run in test.yml and release.yml must share.
+SHARED_SUITE_FLAGS = ("-q", "-n 4")
+CACHE_OFF = "-p no:cacheprovider"
+# Seen on Windows CI when ntcore aborted in nt_server teardown (runs 50448349972, 50922330312, 52230734323).
+NTCORE_ABORT_MARKERS = ("Fatal Python error: Aborted", "nt_server")
+
+
+def workflow_text(name: str) -> str:
+    return (GH / "workflows" / name).read_text(encoding="utf-8")
+
+
+def run_tests_script() -> str:
+    steps = [step for step in load(GH / "workflows" / "test.yml")["jobs"]["test"]["steps"] if step.get("name") == "Run tests"]
+    assert len(steps) == 1, "test.yml needs one Run tests step"
+    return steps[0]["run"]
+
+
+def suite_pytest_commands(name: str) -> list[str]:
+    return [match.group(0) for match in SUITE_PYTEST.finditer(workflow_text(name))]
+
+
+def test_the_suite_pytest_pattern_skips_the_versions_and_nt4_only_runs():
+    assert SUITE_PYTEST.findall("python -m pytest -q -p no:cacheprovider -n 4") == [
+        "python -m pytest -q -p no:cacheprovider -n 4"
+    ]
+    assert SUITE_PYTEST.findall("python -m pytest -q tests/test_versions.py") == []
+    assert SUITE_PYTEST.findall("python -m pytest tests/nt4 -q -p no:cacheprovider -n 4") == []
+
+
+def test_test_and_release_share_the_full_suite_pytest_flags():
+    # Both workflows run the same suite flags. Cache stays off unless test.yml uses --lf, which needs it.
+    for name in ("test.yml", "release.yml"):
+        commands = suite_pytest_commands(name)
+        assert commands, f"{name} does not run the full suite with python -m pytest"
+        for command in commands:
+            missing = [flag for flag in SHARED_SUITE_FLAGS if flag not in command]
+            assert not missing, f"{name} suite pytest is missing {missing}: {command}"
+    for name in ("release.yml", "flake-hunt.yml"):
+        assert CACHE_OFF in workflow_text(name), f"{name} must keep {CACHE_OFF}"
+    test_text = workflow_text("test.yml")
+    for command in suite_pytest_commands("test.yml"):
+        if CACHE_OFF in command:
+            continue
+        # --lf reads last-failed from the cache plugin; -p no:cacheprovider makes --lf an unknown option.
+        assert "--lf" in test_text and "last-failed cache" in test_text, (
+            f"test.yml dropped {CACHE_OFF}; restore it, or keep --lf only with a documented cache exception: {command}"
+        )
+
+
+def test_test_yml_reruns_pytest_only_after_the_windows_ntcore_abort():
+    """A failed first run must stay red unless the log shows the Windows ntcore abort."""
+    run = run_tests_script()
+    # One first $PYTEST is normal. --lf or a second $PYTEST is a rerun.
+    reruns = "--lf" in run or len(re.findall(r"\$PYTEST\b", run)) > 1
+    if not reruns:
+        return
+    for marker in NTCORE_ABORT_MARKERS:
+        assert marker in run, f"a pytest rerun must check the abort signature ({marker})"
+    assert "RUNNER_OS" in run and "Windows" in run, "the abort rerun is Windows-only"
+    first_rerun = run.find("--lf") if "--lf" in run else run.find("$PYTEST", run.find("$PYTEST") + 1)
+    assert first_rerun != -1
+    for marker in NTCORE_ABORT_MARKERS:
+        assert run.find(marker) < first_rerun, f"{marker} must be checked before the rerun"
+    # The PR #26 weed: rerun --lf whenever the first pytest failed, with no log check.
+    assert not re.search(r"if ! \$PYTEST; then(?:(?!Fatal Python error: Aborted).)*--lf", run, re.S), (
+        "do not rerun --lf after every pytest failure"
+    )
