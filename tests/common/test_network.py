@@ -1,8 +1,10 @@
 """frc_mcp_core.network: the robot-network address rule, and that the Systemcore address check (which may not import it) says the same."""
 
+import socket
+
 import pytest
 
-from frc_mcp_core.network import is_robot_address
+from frc_mcp_core.network import free_port, is_robot_address
 from frc_mcp_systemcore_common.hosts import _private
 
 ADDRESSES = [
@@ -24,3 +26,11 @@ def test_which_addresses_are_robot_network_ones(address, expected):
 def test_a_text_that_is_not_an_address_raises():
     with pytest.raises(ValueError):
         is_robot_address("robot.local")
+
+
+def test_free_port_returns_a_localhost_port_that_can_be_bound():
+    port = free_port()
+    assert 1 <= port <= 65535
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", port))
+        assert sock.getsockname()[1] == port

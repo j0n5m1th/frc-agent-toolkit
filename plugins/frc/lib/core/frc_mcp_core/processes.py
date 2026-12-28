@@ -1,7 +1,7 @@
 """Start-up and clean-up rules for child processes (Gradle, CTRE tools), so none is left behind.
 Windows: every tracked child joins one Job Object that kills its members when the handle closes, so if the server dies (even by a
 crash or kill), Windows ends the children. POSIX: a child starts in its own session (`new_session_kwargs`) so the group can be
-killed at once. Standard library only.
+killed at once. `pid_alive` and `stop_process` are the shared liveness and shutdown helpers. Standard library only.
 """
 
 import atexit
@@ -12,6 +12,7 @@ import signal
 import subprocess
 import sys
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 _log = logging.getLogger(__name__)
@@ -27,6 +28,57 @@ _children: set[int] = set()  # tracked children that are still running (`remembe
 def new_session_kwargs() -> dict[str, Any]:
     """Extra `Popen`/`create_subprocess_exec` keywords: on POSIX the child leads its own process group."""
     return {} if sys.platform == "win32" else {"start_new_session": True}
+
+
+def pid_alive(pid: int) -> bool:
+    """True when `pid` is a running process. Windows uses OpenProcess: `os.kill(pid, 0)` is not a liveness check there."""
+    if pid <= 0:
+        return False
+    if sys.platform == "win32":
+        import ctypes
+        from ctypes import wintypes
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined]  # Windows only; mypy checks other platforms too
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        kernel32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return ctypes.get_last_error() == 5  # type: ignore[attr-defined]  # ERROR_ACCESS_DENIED: the process exists
+        try:
+            exit_code = wintypes.DWORD()
+            ok = kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code))
+            return bool(ok) and exit_code.value == 259  # STILL_ACTIVE
+        finally:
+            kernel32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    stat_path = Path(f"/proc/{pid}/stat")
+    if stat_path.is_file():
+        try:
+            stat = stat_path.read_text(encoding="utf-8", errors="replace")
+            state = stat[stat.rfind(")") + 2]
+        except (OSError, IndexError):
+            return True
+        if state == "Z":
+            return False
+    return True
+
+
+def stop_process(proc: subprocess.Popen[Any] | None, timeout: float = 10.0) -> None:
+    """Terminate a child this process started, wait, then kill if it is still alive. `None` is a no-op."""
+    if proc is None:
+        return
+    if proc.poll() is None:
+        proc.terminate()
+    try:
+        proc.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait(timeout=timeout)
 
 
 def _win_job() -> Any:

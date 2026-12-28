@@ -18,6 +18,10 @@ import time
 from pathlib import Path
 from typing import Any, NoReturn
 
+from frc_mcp_core.network import free_port as free_port
+from frc_mcp_core.processes import pid_alive
+from frc_mcp_core.processes import stop_process as stop_process
+
 SKILL_DIR = Path(__file__).resolve().parent.parent
 HELPERS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SKILL_DIR.parents[2]
@@ -100,51 +104,12 @@ def save_state(state: dict[str, Any]) -> None:
     CURRENT_POINTER.write_text(state["run_id"] + "\n", encoding="utf-8")
 
 
-def free_port() -> int:
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        return int(sock.getsockname()[1])
-
-
 def port_is_free(port: int) -> bool:
     with socket.socket() as sock:
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             sock.bind(("127.0.0.1", port))
         except OSError:
-            return False
-    return True
-
-
-def pid_alive(pid: int) -> bool:
-    if pid <= 0:
-        return False
-    if os.name == "nt":
-        # os.kill(pid, 0) is not a liveness check on Windows: only CTRL_* events are valid signals.
-        import ctypes
-
-        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined]
-        handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
-        if not handle:
-            # 5 = ERROR_ACCESS_DENIED: the process exists but this user cannot query it.
-            return ctypes.get_last_error() == 5  # type: ignore[attr-defined]
-        exit_code = ctypes.c_ulong()
-        still_active = 259
-        ok = kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code))
-        kernel32.CloseHandle(handle)
-        return bool(ok) and exit_code.value == still_active
-    try:
-        os.kill(pid, 0)
-    except OSError:
-        return False
-    stat_path = Path(f"/proc/{pid}/stat")
-    if stat_path.is_file():
-        try:
-            stat = stat_path.read_text(encoding="utf-8", errors="replace")
-            state = stat[stat.rfind(")") + 2]
-        except (OSError, IndexError):
-            return True
-        if state == "Z":
             return False
     return True
 
@@ -202,18 +167,6 @@ def stop_pid(pid: int, expected_fragment: str, timeout_s: float = 10.0) -> None:
         else:
             os.kill(pid, signal.SIGKILL)
         time.sleep(0.2)
-
-
-def stop_process(proc: subprocess.Popen[str] | None, timeout_s: float = 10.0) -> None:
-    """Terminate a child this helper started, wait, then kill if it is still alive."""
-    if proc is None or proc.poll() is not None:
-        return
-    proc.terminate()
-    try:
-        proc.wait(timeout=timeout_s)
-    except subprocess.TimeoutExpired:
-        proc.kill()
-        proc.wait(timeout=5)
 
 
 def uv_run(args: list[str], *, env: dict[str, str] | None = None, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
