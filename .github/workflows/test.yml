@@ -62,7 +62,17 @@ jobs:
       - name: Install
         run: uv sync --project plugins/frc --group dev --frozen --python 3.13
       - name: Run tests
-        run: uv run --project plugins/frc --group dev --python 3.13 python -m pytest -q -p no:cacheprovider -n 4
+        # ntcore sometimes aborts the whole Python process when a test's server stops (Windows runners only, about once
+        # in 3,000 tests; it never repeats locally). That kills a pytest-xdist worker and fails the build for a test that
+        # is fine. So a failed run is followed by one rerun of just the tests that failed (--lf): a crash that does not
+        # repeat goes green with a warning, and a real failure fails twice and stays red.
+        shell: bash
+        run: |
+          PYTEST="uv run --project plugins/frc --group dev --python 3.13 python -m pytest -q -n 4"
+          if ! $PYTEST; then
+            echo "::warning::Some tests failed; rerunning only those once to tell a flaky crash from a real failure"
+            $PYTEST --lf
+          fi
       - name: Functional tests
         # Starts each installed server over stdio. --target fake never looks for a real Systemcore.
         # Windows is skipped: the CTRE stand-ins are .cmd files, and the tool runner starts a program with no shell
