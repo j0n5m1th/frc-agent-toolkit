@@ -42,7 +42,7 @@ The plugin sets every `*_DIR` folder that holds your files (`WPILOG_DIR`, `SIM_P
 | `NT4_ALLOW_WRITES` | off | Opt in to writing. Also needs `NT4_WRITE_PREFIXES`, and `NT4_READ_ONLY` still wins. | nt4 |
 | `NT4_WRITE_PREFIXES` | none | Topic paths (comma separated) that may be written. `/` alone is not allowed. | nt4 |
 | `NT4_LOG_DIR` | `logs/` in the clone (also with `--plugin-dir`); from the marketplace, `logs/` in the folder the server starts in (Claude Code's docs do not say which) | Where capture logs are saved. Keep that folder out of git. | nt4 |
-| `WPILOG_DIR`, `WPILOG_MAX_MB` | start folder, 2048 | Folders logs are read from; largest log it opens. | wpilog |
+| `WPILOG_DIR`, `WPILOG_MAX_MB` | start folder, 2048 | Folders logs are read from; largest log it opens (for a `.wpilogxz`, its unpacked size). | wpilog |
 | `WPILOG_ALLOW_OUTSIDE` | off (plugin: on) | Allows a log outside them. Only the plugin asks first. | wpilog |
 | `SIM_PROJECT_DIR` | start folder | Robot project folders the sim may run. | sim |
 | `SIM_TASK` | `simulateJava` (`run` for 2027) | Gradle task; only `run` and `simulate*` work. | sim |
