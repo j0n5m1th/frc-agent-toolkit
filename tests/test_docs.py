@@ -269,7 +269,7 @@ SKILL_COUNT_PAIR = re.compile(r"(\d+) of the (\d+)")
 
 
 def evaluations_readme_skill_count_pairs(text: str) -> list[tuple[int, int]]:
-    """`X of the Y` pairs when this sentence or the one before names skills, or the section heading does and the pair sentence has a skill-count hint."""
+    """`X of the Y` pairs when this sentence or the one before, in the same paragraph, names skills, or the section heading does and the pair sentence has a skill-count hint."""
     pairs: list[tuple[int, int]] = []
     section = ""
     previous = ""
@@ -345,6 +345,7 @@ def test_the_evaluations_skill_count_guard_ignores_unrelated_pairs():
     assert evaluations_readme_skill_count_pairs("The plugin has 23 skills.\n\n## Tools\n\n4 of the 13 tools block model invocation.") == []
     assert evaluations_readme_skill_count_pairs("The plugin has 23 skills.\n\n## Tools\n\n4 of the 13 tools can start by themselves.") == []
     assert evaluations_readme_skill_count_pairs("The plugin has 23 skills.\n\n4 of the 13 tools can start by themselves.") == []
+    assert evaluations_readme_skill_count_pairs("## Overview\n\nThe plugin has 23 skills.\n\n9 of the 13 can start by themselves.") == []
     assert evaluations_readme_skill_count_pairs("## Skills\n\n9 of the 13 can start by themselves.") == [(9, 13)]
     assert evaluations_readme_skill_count_pairs("## Skills\n\nThe plugin is documented here.\n\n4 of the 13 tools block model invocation.") == []
     assert evaluations_readme_skill_count_pairs("```bash\n# The plugin has 23 skills\nuv run pytest\n```\n\n9 of the 13 can start by themselves.") == []
