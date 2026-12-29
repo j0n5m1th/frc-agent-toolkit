@@ -18,6 +18,7 @@ FULL_NAME = re.compile(r"\bmcp__plugin_frc-toolkit_[\w-]+?__([a-z0-9_]+)\b")
 NOT_TOOLS: set[str] = set()  # lowercase words that look like a tool name but are not one (none yet); say why next to each
 PATH = re.compile(r"`((?:references|scripts|assets)/[^`\s]+)`")
 SETTING_WORDS = ("Allow", "settings", "/config")
+GATED_SLASH = "/frc-toolkit:"  # a gated skill is the user's to start, so another skill must give this slash command
 
 
 def skill_texts(skill: Path) -> dict[Path, str]:
@@ -87,13 +88,28 @@ def test_provision_skill_gives_a_runnable_command_and_the_real_env_location():
     assert "<owner>" not in text and "<tag>" not in text and "uvx" not in text  # nothing for the model to guess
 
 
+def gated_skills_named_without_slash(text: str, gated: set[str], skill_name: str = "") -> list[str]:
+    missing = []
+    for name in sorted(gated - {skill_name}):
+        for found in re.finditer(rf"(?<![\w-]){re.escape(name)}\b", text):
+            if not text[: found.start()].endswith(GATED_SLASH):
+                missing.append(name)
+                break
+    return missing
+
+
 def test_skills_pointing_to_a_gated_skill_give_the_slash_command():
     gated = {skill.name for skill in SKILLS if "disable-model-invocation: true" in skill_text(skill.name)}
+    assert gated  # the check is empty without them
     for skill in SKILLS:
-        text = skill_text(skill.name)
-        for name in gated - {skill.name}:
-            for found in re.finditer(rf"(?<![\w-]){re.escape(name)}", text):
-                assert text[max(0, found.start() - 5) : found.start()].endswith("/frc-toolkit:"), f"{skill.name} names {name} without /frc:{name}"
+        missing = gated_skills_named_without_slash(skill_text(skill.name), gated, skill.name)
+        assert not missing, f"{skill.name} names {missing} without {GATED_SLASH}"
+
+
+def test_the_gated_skill_slash_check_requires_the_plugin_prefix():
+    gated = {"wpilib-deploy"}
+    assert gated_skills_named_without_slash("Tell the user to run wpilib-deploy themselves.", gated) == ["wpilib-deploy"]
+    assert gated_skills_named_without_slash("Tell the user to run /frc-toolkit:wpilib-deploy themselves.", gated) == []
 
 
 def needs_line(name: str) -> str:
