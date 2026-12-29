@@ -269,21 +269,21 @@ SKILL_COUNT_PAIR = re.compile(r"(\d+) of the (\d+)")
 
 
 def evaluations_readme_skill_count_pairs(text: str) -> list[tuple[int, int]]:
-    """`X of the Y` pairs when this sentence, the one before, or the first paragraph's heading names skills, and the pair's clause or a neighbour has a count hint."""
+    """`X of the Y` pairs when this sentence, the one before, or the current section heading names skills, and the pair's clause or a neighbour has a count hint."""
     pairs: list[tuple[int, int]] = []
-    heading = ""
+    section = ""
     previous = ""
     paragraph: list[str] = []
     in_fence = False
 
     def flush() -> None:
-        nonlocal previous, heading
+        nonlocal previous
         if not paragraph:
             return
         block = "\n".join(paragraph)
         paragraph.clear()
         for sentence in re.split(r"(?<=[.!?])\s+", block):
-            context = f"{previous} {sentence}"
+            context = f"{section} {previous} {sentence}"
             previous = sentence
             if not re.search(r"skills?", context, re.I):
                 continue
@@ -295,20 +295,21 @@ def evaluations_readme_skill_count_pairs(text: str) -> list[tuple[int, int]]:
                 nearby = " ".join(clauses[max(0, index - 1) : index + 2])
                 if SKILL_COUNT_HINT.search(nearby):
                     pairs.extend((int(started), int(of_total)) for started, of_total in found)
-        heading = ""  # heading context applies only to the first paragraph under it
 
     for line in text.splitlines():
         stripped = line.lstrip()
         if stripped.startswith("```") or stripped.startswith("~~~"):
             flush()
             in_fence = not in_fence
+            section = ""
+            previous = ""
             continue
         if in_fence:
             continue
-        if re.match(r"[ \t]{0,3}#{1,6}(?:\s|$)", line):
+        if re.match(r" {0,3}#{1,6}(?:\s|$)", line):
             flush()
-            heading = line
-            previous = heading
+            section = line
+            previous = ""
         elif not line.strip():
             flush()
         else:
@@ -339,10 +340,13 @@ def test_the_evaluations_skill_count_guard_ignores_unrelated_pairs():
     assert evaluations_readme_skill_count_pairs("The plugin has 23 skills. 2 of the 3 servers were measured.") == []
     assert evaluations_readme_skill_count_pairs("The plugin has 23 skills.\n\n## Tools\n\n4 of the 13 tools block model invocation.") == []
     assert evaluations_readme_skill_count_pairs("## Skills\n\n9 of the 13 can start by themselves.") == [(9, 13)]
-    assert evaluations_readme_skill_count_pairs("## Skills\n\nThe plugin is documented here.\n\n4 of the 13 tools block model invocation.") == []
+    assert evaluations_readme_skill_count_pairs("## Skills\n\nThe plugin is documented here.\n\n4 of the 13 tools block model invocation.") == [(4, 13)]
     assert evaluations_readme_skill_count_pairs("```bash\n# The plugin has 23 skills\nuv run pytest\n```\n\n9 of the 13 can start by themselves.") == []
-    assert evaluations_readme_skill_count_pairs("The plugin has 23 skills.\n\n```bash\nuv run pytest\n```\n\n9 of the 13 can start by themselves.") == [(9, 13)]
+    assert evaluations_readme_skill_count_pairs("The plugin has 23 skills.\n\n```bash\nuv run pytest\n```\n\n9 of the 13 can start by themselves.") == []
+    assert evaluations_readme_skill_count_pairs("The plugin has 23 skills.\n\n```bash\nuv run pytest\n```\n\n4 of the 13 tools block model invocation.") == []
+    assert evaluations_readme_skill_count_pairs("## Skills\n\nThe plugin is documented here.\n\n9 of the 13 can start by themselves.") == [(9, 13)]
     assert evaluations_readme_skill_count_pairs(" ## Skills\n\n9 of the 13 can start by themselves.") == [(9, 13)]
+    assert evaluations_readme_skill_count_pairs("## Skills\n\n\t# not a heading\n\n9 of the 13 can start by themselves.") == [(9, 13)]
     try:
         evaluations_readme_skill_count_pairs("```bash\nuv run pytest\n")
     except AssertionError as error:
