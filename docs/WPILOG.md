@@ -1,6 +1,6 @@
 # The log server (`frc-mcp wpilog`)
 
-Ask an AI assistant about robot data that was **already recorded**: a match, a practice run, last night's test. The server reads `.wpilog` files, the logs WPILib writes on the robot (and in simulation). It only reads files. It never connects to a robot and cannot change a log.
+Ask an AI assistant about robot data that was **already recorded**: a match, a practice run, last night's test. The server reads `.wpilog` files, the logs WPILib writes on the robot (and in simulation), and `.wpilogxz`, the compressed logs AdvantageKit 27 writes. It only reads files. It never connects to a robot and cannot change a log.
 
 | You want to... | Use |
 |---|---|
@@ -25,6 +25,7 @@ These commands need a clone of this repository (plugin only: use the `uvx` form 
 ### Your own logs
 
 - On a real robot, WPILib's `DataLogManager` writes `.wpilog` files to the robot controller (or a USB stick). Copy them to your computer, or give the assistant the full path (or `wpilog_list` `folder`): the plugin asks you first. In simulation, they are in the robot project's `logs` folder.
+- AdvantageKit 27 compresses its logs by default (`.wpilogxz`). They open like any other log, and so does a `.wpilog.xz` you packed yourself: no need to unpack. On a robot they are in the USB stick's `logs` folder, named like `akit_27-03-14_15-30-00_nhgrs_q12.wpilogxz`. More: [Compressed logs](WPILOG_ADVANCED.md#compressed-logs).
 - Live-server recordings (`nt4_capture_start` with `log=true`) are also `.wpilog`. In the plugin, copy it into your project folder or give its full path.
 - Driver Station logs (`.dslog`, `.dsevents`) open the same way: see [Driver Station logs](WPILOG_ADVANCED.md#driver-station-logs).
 - **Set `WPILOG_DIR` to the one folder that holds your logs**, with an absolute path. The server reads that folder and a few levels below it, and refuses anything outside. In the plugin, it is the folder where you started Claude Code. If unset, the server uses the folder it started in, often your home folder: it may find nothing, or search a huge tree.

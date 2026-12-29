@@ -179,8 +179,8 @@ async def run_fake(keep: bool) -> bool:
             # -- logs --
             listing = await call(c, "systemcore_logs")
             paths = [f["path"] for f in listing.get("files", [])]
-            report.check("lists every log, newest first", listing.get("total") == 5 and paths[0] == fake_module.NEWEST_WPILOG
-                         and paths[-1] == fake_module.OLDER_WPILOG, listing)
+            report.check("lists every log, newest first", listing.get("total") == len(fake_module.FILES) and paths[0] == fake_module.NEWEST_WPILOG
+                         and paths[-2:] == [fake_module.OLDER_WPILOG, fake_module.NOT_A_LOG], listing)
             report.check("marks the file the robot is writing", [f for f in listing.get("files", []) if f.get("active")] == [
                 {"path": fake_module.NEWEST_WPILOG, "mb": 0.0, "kind": "wpilog", "active": True}], listing)
 
@@ -198,14 +198,14 @@ async def run_fake(keep: bool) -> bool:
 
             dry = await call(c, "systemcore_logs_prune", {"keep_newest": 1, "kind": "hoot"})
             report.check("the dry run now lists the two older .hoot files and deletes nothing",
-                         dry.get("count") == 2 and dry.get("dry_run") is True and len(device.files) == 5, dry)
+                         dry.get("count") == 2 and dry.get("dry_run") is True and len(device.files) == len(fake_module.FILES), dry)
             wpilog_dry = await call(c, "systemcore_logs_prune", {"keep_newest": 1, "kind": "wpilog", "only_downloaded": False})
-            report.check("the newest and the active file are never chosen", wpilog_dry.get("count") == 1
-                         and [f["path"] for f in wpilog_dry["files"]] == [fake_module.OLDER_WPILOG], wpilog_dry)
+            report.check("prune takes plain and compressed logs together, never the newest or active one, nor a file that is no log", wpilog_dry.get("count") == 2
+                         and [f["path"] for f in wpilog_dry["files"]] == [fake_module.PACKED_WPILOG, fake_module.OLDER_WPILOG], wpilog_dry)
 
             refused = await call(c, "systemcore_logs_prune", {"keep_newest": 1, "kind": "hoot", "dry_run": False, "expect_count": 2})
             report.check("deleting is refused until SYSTEMCORE_ALLOW_PRUNE=1, naming it", "EXC" in refused and "SYSTEMCORE_ALLOW_PRUNE=1" in str(refused)
-                         and len(device.files) == 5, refused)
+                         and len(device.files) == len(fake_module.FILES), refused)
 
             # -- the OS release comparison, from a saved release list (the GitHub fetch itself is covered by pytest) --
             # A list older than an hour is fetched again, so an old stamp would follow whatever GitHub lists now.
@@ -296,13 +296,13 @@ async def run_fake(keep: bool) -> bool:
         async with client("mcp-systemcore", {**env, "SYSTEMCORE_ALLOW_PRUNE": "1"}) as c:
             trust_at_terminal(folder / "state", HOST, (await call(c, "systemcore_ssh_status")).get("presented_host_key", ""))
             no_count = await call(c, "systemcore_logs_prune", {"keep_newest": 1, "kind": "hoot", "dry_run": False})
-            report.check("deleting needs the count from the dry run", "EXC" in no_count and "expect_count" in str(no_count) and len(device.files) == 5, no_count)
+            report.check("deleting needs the count from the dry run", "EXC" in no_count and "expect_count" in str(no_count) and len(device.files) == len(fake_module.FILES), no_count)
             wrong_count = await call(c, "systemcore_logs_prune", {"keep_newest": 1, "kind": "hoot", "dry_run": False, "expect_count": 9})
-            report.check("a wrong count deletes nothing", "EXC" in wrong_count and len(device.files) == 5, wrong_count)
+            report.check("a wrong count deletes nothing", "EXC" in wrong_count and len(device.files) == len(fake_module.FILES), wrong_count)
             done = await call(c, "systemcore_logs_prune", {"keep_newest": 1, "kind": "hoot", "dry_run": False, "expect_count": 2})
             report.check("with the right count the two older .hoot files and their folders go", done.get("deleted") == 2 and not done.get("failed")
-                         and sorted(device.files) == sorted([fake_module.NEWEST_WPILOG, fake_module.OLDER_WPILOG, "2026-10-03_00-00-00/c.hoot"]), (done, sorted(device.files)))
-            report.check("the newest .hoot, both .wpilog files and the active file are untouched", "2026-10-03_00-00-00/c.hoot" in device.files
+                         and sorted(device.files) == sorted(set(fake_module.FILES) - {"2026-10-01_00-00-00/a.hoot", "2026-10-02_00-00-00/b.hoot"}), (done, sorted(device.files)))
+            report.check("the newest .hoot, the robot logs and the active file are untouched", "2026-10-03_00-00-00/c.hoot" in device.files
                          and fake_module.NEWEST_WPILOG in device.files)
 
         async with client("mcp-systemcore", {**env, "SYSTEMCORE_TOOLSET": "core"}) as c:
