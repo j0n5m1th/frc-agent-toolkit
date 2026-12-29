@@ -302,20 +302,19 @@ def evaluations_readme_skill_count_pairs(text: str) -> list[tuple[int, int]]:
         if stripped.startswith("```") or stripped.startswith("~~~"):
             flush()
             in_fence = not in_fence
-            previous = heading
             continue
         if in_fence:
             continue
-        if re.match(r"#{1,6}(?:\s|$)", line):
+        if re.match(r"[ \t]{0,3}#{1,6}(?:\s|$)", line):
             flush()
             heading = line
             previous = heading
         elif not line.strip():
             flush()
-            previous = heading
         else:
             paragraph.append(line)
     flush()
+    assert not in_fence, "evaluations/README.md has an unclosed fence"
     return pairs
 
 
@@ -342,3 +341,11 @@ def test_the_evaluations_skill_count_guard_ignores_unrelated_pairs():
     assert evaluations_readme_skill_count_pairs("## Skills\n\n9 of the 13 can start by themselves.") == [(9, 13)]
     assert evaluations_readme_skill_count_pairs("## Skills\n\nThe plugin is documented here.\n\n4 of the 13 tools block model invocation.") == []
     assert evaluations_readme_skill_count_pairs("```bash\n# The plugin has 23 skills\nuv run pytest\n```\n\n9 of the 13 can start by themselves.") == []
+    assert evaluations_readme_skill_count_pairs("The plugin has 23 skills.\n\n```bash\nuv run pytest\n```\n\n9 of the 13 can start by themselves.") == [(9, 13)]
+    assert evaluations_readme_skill_count_pairs(" ## Skills\n\n9 of the 13 can start by themselves.") == [(9, 13)]
+    try:
+        evaluations_readme_skill_count_pairs("```bash\nuv run pytest\n")
+    except AssertionError as error:
+        assert "unclosed fence" in str(error)
+    else:
+        raise AssertionError("an unclosed fence should fail the skill-count guard")
