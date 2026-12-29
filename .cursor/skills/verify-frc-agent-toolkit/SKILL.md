@@ -54,7 +54,7 @@ One read-only check. Run it after Launch and whenever a drive looks wrong:
 uv run --project plugins/frc --python 3.13 python .cursor/skills/verify-frc-agent-toolkit/helpers/doctor.py
 ```
 
-Doctor answers "is this instance worth driving?" It checks: venv Python 3.13, installed `frc-mcp` and server scripts, `functional_tests/harness.py`, evaluations fake robot/log, this run's scratch and proof paths, practice robot PID still alive and owned by this run, `nt4 check` against this run's port, `wpilog check` against this run's log, and that `frc-mcp doctor` still reports `ok wpilog`, `ok jfr`, and `skipped nt4`.
+Doctor answers "is this instance worth driving?" It checks: venv Python 3.13, installed `frc-mcp` and the four `mcp-wpilib-*` scripts (`mcp-wpilib-nt4`, `mcp-wpilib-wpilog`, `mcp-wpilib-sim`, `mcp-wpilib-vscode`), `functional_tests/harness.py`, evaluations fake robot/log, this run's scratch and proof paths, practice robot PID still alive and owned by this run, `nt4 check` against this run's port, `wpilog check` against this run's log, and that `frc-mcp doctor` still reports `ok wpilog`, `ok jfr`, and `skipped nt4`.
 
 `frc-mcp doctor` passes only when its exit code is 0, or when it exits 1 and every `FAILED` server is one of the known optional misses on a verification machine: `ctre-owlet`, `ctre-passerine`, `sim`, `vscode`. `ok wpilog` and `ok jfr` are required either way. A FAILED `wpilog` or `jfr` line is a real failure.
 
@@ -81,8 +81,8 @@ uv run --project plugins/frc --python 3.13 python .cursor/skills/verify-frc-agen
 Full installed-server regression (shared output folder; do not run two copies at once):
 
 ```bash
-uv run --project plugins/frc python functional_tests/cli.py --target fake
-uv run --project plugins/frc python functional_tests/cli.py nt4 --target fake
+uv run --project plugins/frc --python 3.13 python functional_tests/cli.py --target fake
+uv run --project plugins/frc --python 3.13 python functional_tests/cli.py nt4 --target fake
 ```
 
 `--target fake` keeps Systemcore on the local fake. Do not pass `--target auto`, `--target real`, `--host`, or `--live` unless the proof is explicitly about real hardware or CTRE's website.
@@ -90,7 +90,7 @@ uv run --project plugins/frc python functional_tests/cli.py nt4 --target fake
 Paid model evals are optional and out of scope unless the user asked for them:
 
 ```bash
-uv run --project plugins/frc python evaluations/run_with_claude_code.py --practice-log
+uv run --project plugins/frc --python 3.13 python evaluations/run_with_claude_code.py --practice-log
 ```
 
 Each drive writes `<feature>.json` and `<feature>.txt` under the proof directory. Success ends with `DRIVE_OK`.
@@ -150,4 +150,4 @@ All helpers live in `.cursor/skills/verify-frc-agent-toolkit/helpers/` and are e
 - `frc-mcp doctor` and the installed `.venv` are machine-wide for this checkout. Concurrent `uv sync` is safe; concurrent drives against the same practice-robot PID are not. One Launch, one driver.
 - A real robot, a real Systemcore, USB CANivore, and CTRE's download host cannot be isolated by this skill. Refuse to drive them unless the user asked and the run is read-only where the docs require it.
 
-Keep `/maintain-verification-skill` in mind when the CLI, demos, or feature map drift.
+When the CLI, demos, or feature map drift, update this skill and the files under `features/` so they still match the real commands.
