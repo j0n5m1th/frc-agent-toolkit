@@ -269,10 +269,18 @@ SKILL_COUNT_PAIR = re.compile(r"(\d+) of the (\d+)")
 
 
 def evaluations_readme_skill_count_pairs(text: str) -> list[tuple[int, int]]:
-    """`X of the Y` pairs when this sentence or the one before names skills, and the pair's clause or a neighbour has a count hint."""
+    """`X of the Y` pairs when this sentence, the one before, or the section heading names skills, and the pair's clause or a neighbour has a count hint."""
     pairs: list[tuple[int, int]] = []
-    for block in re.split(r"\n(?:[ \t]*\n+|[ \t]*#+[^\n]*)", text):
-        previous = ""
+    heading = ""
+    previous = ""
+    paragraph: list[str] = []
+
+    def flush() -> None:
+        nonlocal previous
+        if not paragraph:
+            return
+        block = "\n".join(paragraph)
+        paragraph.clear()
         for sentence in re.split(r"(?<=[.!?])\s+", block):
             context = f"{previous} {sentence}"
             previous = sentence
@@ -286,6 +294,18 @@ def evaluations_readme_skill_count_pairs(text: str) -> list[tuple[int, int]]:
                 nearby = " ".join(clauses[max(0, index - 1) : index + 2])
                 if SKILL_COUNT_HINT.search(nearby):
                     pairs.extend((int(started), int(of_total)) for started, of_total in found)
+
+    for line in text.splitlines():
+        if re.match(r"[ \t]*#+", line):
+            flush()
+            heading = line
+            previous = heading
+        elif not line.strip():
+            flush()
+            previous = heading
+        else:
+            paragraph.append(line)
+    flush()
     return pairs
 
 
@@ -309,3 +329,4 @@ def test_the_evaluations_skill_count_guard_ignores_unrelated_pairs():
     assert evaluations_readme_skill_count_pairs("The plugin has 23 skills. 9 of the 13 can start by themselves.") == [(9, 13)]
     assert evaluations_readme_skill_count_pairs("The plugin has 23 skills. 2 of the 3 servers were measured.") == []
     assert evaluations_readme_skill_count_pairs("The plugin has 23 skills.\n\n## Tools\n\n4 of the 13 tools block model invocation.") == []
+    assert evaluations_readme_skill_count_pairs("## Skills\n\n9 of the 13 can start by themselves.") == [(9, 13)]
