@@ -9,7 +9,7 @@ Read this when a call needs an option, or a reply is unclear. The safety rules s
 - `systemcore_os_latest` says whether the controller is behind its newest OS. `refresh=true` asks GitHub now, otherwise a list saved within the hour is used.
 
 ## Logs
-- `systemcore_logs`: `kind` is `wpilog` (`.wpilogxz` too), `hoot` or `other`; `limit` up to 200. Files with `no_time_in_name` have no date, because the Systemcore clock is often wrong.
+- `systemcore_logs`: `kind` is `wpilog` (`.wpilog`, `.wpilogxz` and `.wpilog.xz` are one kind), `hoot` or `other`; `limit` up to 200. Files with `no_time_in_name` have no date, because the Systemcore clock is often wrong.
 - `systemcore_logs_download`: give `paths` (from `systemcore_logs`), or `newest` (1 to 50) with `kind`. A partial copy is resumed.
 - `systemcore_bundle`: `symptoms` (one sentence), `wait_s`. It takes about 8 seconds. Ghost CSA accepts the zip as is. It is one-shot: run it again for a fresh one. `include_ds_log` asks for Driver Station logs (unverified).
 
