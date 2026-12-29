@@ -315,6 +315,7 @@ def evaluations_readme_skill_count_pairs(text: str) -> list[tuple[int, int]]:
             previous = ""
         elif not line.strip():
             flush()
+            previous = ""
         else:
             paragraph.append(line)
     flush()
@@ -342,6 +343,8 @@ def test_the_evaluations_skill_count_guard_ignores_unrelated_pairs():
     assert evaluations_readme_skill_count_pairs("The plugin has 23 skills. 9 of the 13 can start by themselves.") == [(9, 13)]
     assert evaluations_readme_skill_count_pairs("The plugin has 23 skills. 2 of the 3 servers were measured.") == []
     assert evaluations_readme_skill_count_pairs("The plugin has 23 skills.\n\n## Tools\n\n4 of the 13 tools block model invocation.") == []
+    assert evaluations_readme_skill_count_pairs("The plugin has 23 skills.\n\n## Tools\n\n4 of the 13 tools can start by themselves.") == []
+    assert evaluations_readme_skill_count_pairs("The plugin has 23 skills.\n\n4 of the 13 tools can start by themselves.") == []
     assert evaluations_readme_skill_count_pairs("## Skills\n\n9 of the 13 can start by themselves.") == [(9, 13)]
     assert evaluations_readme_skill_count_pairs("## Skills\n\nThe plugin is documented here.\n\n4 of the 13 tools block model invocation.") == []
     assert evaluations_readme_skill_count_pairs("```bash\n# The plugin has 23 skills\nuv run pytest\n```\n\n9 of the 13 can start by themselves.") == []
