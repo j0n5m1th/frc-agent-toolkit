@@ -1,5 +1,6 @@
 """Functional test of `mcp-wpilib-wpilog`: the installed command, over stdio, against the deterministic practice log."""
 
+import lzma
 import shutil
 
 from fake_log import (
@@ -18,6 +19,7 @@ async def run(keep: bool = False) -> bool:
     shutil.rmtree(folder, ignore_errors=True)
     build().save(folder / "practice.wpilog")
     build(60.0).save(folder / "practice60.wpilog")  # the same match, twice as long: its settings are the same
+    (folder / "packed.wpilogxz").write_bytes(lzma.compress((folder / "practice.wpilog").read_bytes()))  # as AdvantageKit writes it
     try:
         async with client("mcp-wpilib-wpilog", {"WPILOG_DIR": str(folder)}) as c:
             report.check(f"offers exactly the {len(TOOLS)} documented tools", {t.name for t in await c.list_tools()} == TOOLS)
@@ -25,7 +27,7 @@ async def run(keep: bool = False) -> bool:
             report.check("offers the three prompts", {p.name for p in await c.list_prompts()} == {"review_match", "find_problems", "scan_match"})
 
             listing = await call(c, "wpilog_list")
-            report.check("lists both practice logs", {entry["file"] for entry in listing.get("logs", [])} == {"practice.wpilog", "practice60.wpilog"}, listing)
+            report.check("lists the practice logs, the compressed one too", {entry["file"] for entry in listing.get("logs", [])} == {"practice.wpilog", "practice60.wpilog", "packed.wpilogxz"}, listing)
 
             opened = await call(c, "wpilog_open", {"path": "practice.wpilog"})
             report.check("opens it as l1, 30 s long", opened.get("log") == "l1" and opened.get("duration_s") == 30.0, opened)
@@ -70,6 +72,11 @@ async def run(keep: bool = False) -> bool:
             diff = await call(c, "wpilog_diff", {"other": "l1"})
             report.check("`wpilog_diff` finds the settings of two practice logs identical", second.get("log") == "l2" and
                          diff.get("same", 0) > 0 and "changed" not in diff and "only_in" not in diff, diff)
+
+            packed = await call(c, "wpilog_open", {"path": "packed.wpilogxz"})
+            answer = await call(c, "wpilog_query", {"topics": ["/Fake/Battery/Voltage"], "reduce": "summary", "log": packed.get("log")})
+            report.check("a compressed `.wpilogxz` gives the same answer as the plain log",
+                         packed.get("duration_s") == 30.0 and answer.get("data") == battery["data"], (packed, answer))
 
             closed = await call(c, "wpilog_close")
             report.check("closes the log", "EXC" not in closed, closed)

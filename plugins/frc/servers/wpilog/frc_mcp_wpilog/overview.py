@@ -37,6 +37,8 @@ def overview(log: LogLike, log_id: str, reloaded: bool = False) -> dict[str, Any
         warnings.append("No Driver Station data found, so align can only be 'start'.")
     if log.cut_short:
         warnings.append("The file ends in the middle of a record (a log cut short, for example by a power loss); anything after that point is missing.")
+    elif log.not_closed:
+        warnings.append("The compressed log was never closed (the robot was switched off, or is still recording), so its last moments may be missing.")
     if log.skipped_records:
         causes = ", ".join(f"{count} {reason}" for reason, count in log.skipped_reasons.items() if count)
         warnings.append(f"{log.skipped_records} records could not be read and were skipped"
