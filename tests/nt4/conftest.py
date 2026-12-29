@@ -10,6 +10,8 @@ source subpackage has a folder of the same name (`access/`, `capture/`, `tools/`
 
 import gc
 import logging
+import os
+import sys
 
 import ntcore
 import pytest
@@ -32,18 +34,32 @@ def _nt_log_forwarder():
     return getattr(_logutil, "NtLogForwarder", None)
 
 
+def _windows_ci():
+    """The native ntcore abort has only been seen on Windows CI, where GitHub Actions sets CI."""
+    return sys.platform == "win32" and bool(os.environ.get("CI"))
+
+
+def _disable_ntcore_log_thread(monkeypatch):
+    """Skip starting pyntcore's per-instance log thread. Windows CI fails if the helper is gone."""
+    forwarder = _nt_log_forwarder()
+    if forwarder is None or not hasattr(forwarder, "onInstanceStart"):
+        message = "pyntcore log forwarder is missing; NT4 tests may hit the Windows abort"
+        if _windows_ci():
+            pytest.fail(message)
+        _log.warning(message)
+        return
+    monkeypatch.setattr(forwarder, "onInstanceStart", classmethod(lambda cls, instance: None))
+
+
 @pytest.fixture(autouse=True)
 def no_ntcore_log_thread(monkeypatch):
     """pyntcore starts a Python thread per instance that forwards ntcore's log, and destroying the instance closes its
     poller under that thread. CI on Windows aborted natively there (`Fatal Python error: Aborted` in `_logging_thread`,
     in nt_server teardown) on master and on this branch, about once in three runs. The tests read no ntcore log, so no
-    instance starts the thread. If pyntcore moves the helper, skip the patch so collection still runs.
-    onInstanceDestroy is safe when start never ran: it pops a missing forwarder and returns."""
-    forwarder = _nt_log_forwarder()
-    if forwarder is None or not hasattr(forwarder, "onInstanceStart"):
-        _log.warning("pyntcore log forwarder is missing; NT4 tests may hit the Windows abort")
-        return
-    monkeypatch.setattr(forwarder, "onInstanceStart", classmethod(lambda cls, instance: None))
+    instance starts the thread. If pyntcore moves the helper, Windows CI fails instead of skipping the patch; elsewhere
+    the skip still warns so collection can run. onInstanceDestroy is safe when start never ran: it pops a missing
+    forwarder and returns."""
+    _disable_ntcore_log_thread(monkeypatch)
 
 
 @pytest.fixture
@@ -68,13 +84,13 @@ def nt_server(tmp_path):
     session.disconnect()
     # A publisher a test left in a reference cycle must go while its instance still exists, and the listener stops
     # before the instance does. CI on Windows once aborted natively inside destroy() (once in about 3,100 tests; 300
-    # create/destroy rounds did not repeat it locally), so teardown is as gentle as ntcore allows.
+    # create/destroy rounds did not repeat it locally), so teardown is as gentle as ntcore allows. A Python error here
+    # is unexpected: destroy still runs, then the test fails instead of hiding the error.
     try:
         gc.collect()
         srv.stopServer()
-    except Exception:
-        _log.exception("nt_server teardown mitigation failed")
-    ntcore.NetworkTableInstance.destroy(srv)
+    finally:
+        ntcore.NetworkTableInstance.destroy(srv)
 
 
 @pytest.fixture
