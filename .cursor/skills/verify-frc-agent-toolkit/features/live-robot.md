@@ -15,7 +15,7 @@ A student with no robot starts the practice robot, points the live server at it,
 - In a second terminal, run `frc-mcp demo robot` and leave that window open. The default listen port is 5810.
 - In Claude Code, ask "what topics does the robot have?" or "what is the arm angle?" with the `nt4` server on.
 - Without an assistant, run `frc-mcp nt4 check --host localhost --port 5810`.
-- From a clone, put `uv run --project plugins/frc` in front of those commands. Verification uses a free port instead of 5810 so it does not collide with a robot the user already started.
+- From a clone, put `uv run --project plugins/frc --python 3.13` in front of those commands. Verification uses a free port instead of 5810 so it does not collide with a robot the user already started.
 
 ## Driving it with functional_tests
 
