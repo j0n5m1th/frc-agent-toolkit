@@ -269,10 +269,13 @@ SKILL_COUNT_PAIR = re.compile(r"(\d+) of the (\d+)")
 
 
 def evaluations_readme_skill_count_pairs(text: str) -> list[tuple[int, int]]:
-    """`X of the Y` pairs in a sentence that names skills, when the pair's clause or a neighbour has a count hint."""
+    """`X of the Y` pairs when this sentence or the one before names skills, and the pair's clause or a neighbour has a count hint."""
     pairs: list[tuple[int, int]] = []
+    previous = ""
     for sentence in re.split(r"(?<=[.!?])\s+", text):
-        if not re.search(r"skills?", sentence, re.I):
+        context = f"{previous} {sentence}"
+        previous = sentence
+        if not re.search(r"skills?", context, re.I):
             continue
         clauses = [clause for clause in re.split(r"[,;:()]", sentence) if clause.strip()]
         for index, clause in enumerate(clauses):
@@ -302,3 +305,5 @@ def test_the_evaluations_skill_count_guard_ignores_unrelated_pairs():
     assert evaluations_readme_skill_count_pairs("With skills loaded at startup, 2 of the 3 servers were measured.") == []
     assert evaluations_readme_skill_count_pairs("The plugin ships 23 skills; 4 are gated behind disable-model-invocation; 9 of the 13 can start by themselves.") == [(9, 13)]
     assert evaluations_readme_skill_count_pairs("The plugin has 23 skills, and 2 of the 3 evaluation servers were measured.") == []
+    assert evaluations_readme_skill_count_pairs("The plugin has 23 skills. 9 of the 13 can start by themselves.") == [(9, 13)]
+    assert evaluations_readme_skill_count_pairs("The plugin has 23 skills. 2 of the 3 servers were measured.") == []
