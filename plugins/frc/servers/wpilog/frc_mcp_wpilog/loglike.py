@@ -20,6 +20,7 @@ class LogLike(Protocol):
     skipped_records: int
     skipped_reasons: dict[str, int]
     cut_short: bool
+    not_closed: bool
     start_us: int
     end_us: int
 
