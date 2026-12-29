@@ -1,22 +1,29 @@
 """The NT4 fixtures must not hide a missing pyntcore log helper on Windows CI."""
 
-import importlib.util
 import sys
 from pathlib import Path
 
 import pytest
 
-# pytest imports every conftest.py as the module name `conftest`, so `import conftest`
-# can bind a later folder's file. Load this folder's file by path.
-_spec = importlib.util.spec_from_file_location(
-    "nt4_conftest", Path(__file__).resolve().parent / "conftest.py"
-)
-assert _spec is not None and _spec.loader is not None
-nt4_conftest = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(nt4_conftest)
+_NT4_CONFTEST = Path(__file__).resolve().parent / "conftest.py"
 
 
-def test_missing_log_forwarder_fails_loudly_on_windows_ci(monkeypatch):
+def _nt4_conftest(pytestconfig):
+    """The tests/nt4/conftest.py module pytest already imported.
+
+    pytest names every conftest.py `conftest`, so `sys.modules["conftest"]` can be a
+    later folder's file, and the NT4 copy may no longer be in sys.modules. The plugin
+    manager still holds it. Reuse that module so this file is not executed twice.
+    """
+    for plugin in pytestconfig.pluginmanager.get_plugins():
+        filename = getattr(plugin, "__file__", None)
+        if filename is not None and Path(filename).resolve() == _NT4_CONFTEST:
+            return plugin
+    raise AssertionError(f"pytest did not load {_NT4_CONFTEST}")
+
+
+def test_missing_log_forwarder_fails_loudly_on_windows_ci(monkeypatch, pytestconfig):
+    nt4_conftest = _nt4_conftest(pytestconfig)
     monkeypatch.setattr(nt4_conftest, "_nt_log_forwarder", lambda: None)
     monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setenv("CI", "true")
