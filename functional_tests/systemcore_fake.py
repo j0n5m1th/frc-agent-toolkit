@@ -22,9 +22,13 @@ PASSWORD = "systemcore"  # the controller's documented default login password; a
 LOG_ROOT = "/home/systemcore/logs"
 NEWEST_WPILOG = "WPILIB_20261029_192747.wpilog"
 OLDER_WPILOG = "WPILIB_20260901_000000.wpilog"
+PACKED_WPILOG = "akit_26-09-15_12-00-00_nhgrs_q12.wpilogxz"  # AdvantageKit's, compressed
+NOT_A_LOG = "notes.xz"
 FILES = {
     NEWEST_WPILOG: b"newest-wpilog" * 100,
     OLDER_WPILOG: b"older-wpilog" * 100,
+    PACKED_WPILOG: b"packed-wpilog" * 100,
+    NOT_A_LOG: b"notes" * 100,
     "2026-10-01_00-00-00/a.hoot": b"h" * 3000,
     "2026-10-02_00-00-00/b.hoot": b"h" * 3000,
     "2026-10-03_00-00-00/c.hoot": b"h" * 3000,

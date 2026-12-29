@@ -25,7 +25,7 @@ from frc_mcp_wpilib.tooling.query_bases import TopicMatch
 from frc_mcp_wpilib.values import unit_of
 from frc_mcp_wpilib.wpilog_writer import SCHEMA_PREFIX
 
-from . import dslog
+from . import config, dslog, xzlog
 from .errors import WPILogError
 from .rows import LogRow, RowBuilder, Rows, compact_kind, from_pairs
 
@@ -197,17 +197,19 @@ def topic_listing(topics: dict[str, Topic], criteria: TopicFilter) -> tuple[list
 class LogFile:
     """A WPILOG opened for reading. Raises WPILogError if the file is not a valid log.
     `data` holds the bytes when they do not come from `path` (a Driver Station log converted in memory); `sources` are then
-    the files they were made from, which `is_current` watches.
+    the files they were made from, which `is_current` watches. A compressed log (`xzlog`) is unpacked into memory here.
     """
 
-    def __init__(self, path: Path, data: bytes | None = None, sources: list[Path] | None = None) -> None:
+    def __init__(self, path: Path, data: bytes | bytearray | None = None, sources: list[Path] | None = None) -> None:
         self.path = path
-        self._data = data
         self._sources = sources or [path]
-        self.size_bytes = sum(p.stat().st_size for p in self._sources)
-        self._data_bytes = len(data) if data is not None else self.size_bytes
         self._stamp = _stamp_of(self._sources)
+        self.size_bytes = sum(size for size, _ in self._stamp)
         self._heads = _heads_of(self._sources, [size for size, _ in self._stamp])
+        unpacked = xzlog.unpack(path, self.size_bytes, config.max_log_bytes()) if data is None and xzlog.is_xz(path) else None
+        self._data = data if unpacked is None else unpacked.data
+        self._data_bytes = len(self._data) if self._data is not None else self.size_bytes
+        self.not_closed = unpacked is not None and not unpacked.ended  # a compressed log whose recording never ended, as far as the file shows
         self.topics: dict[str, Topic] = {}
         self.schemas: dict[str, bytes] = {}  # "/.schema/struct:Pose2d" -> schema text or descriptor bytes
         self.records = 0
@@ -229,6 +231,7 @@ class LogFile:
         self._schema_owner = f"wpilog:{next(_OWNER_IDS)}"  # one tag per opened instance, so a reopened path is never mistaken for it
         self.derived: dict[str, Any] = {}  # facts computed from the index or rows once (e.g. the enabled phases)
         self._index()
+        self.cut_short |= unpacked is not None and unpacked.damaged
 
     # -- index ---------------------------------------------------------------------------------------------
     def _reader(self) -> DataLogReader:
@@ -362,7 +365,7 @@ class LogFile:
         return False
 
     def _tail(self, count: int) -> bytes:
-        """The last `count` bytes of what was read (of the converted bytes for an in-memory log). A file still being written
+        """The last `count` bytes of what was read (of the converted or unpacked bytes for an in-memory log). A file still being written
         has grown past that point, so this counts from `_data_bytes`, not from the end of the file."""
         if self._data is not None:
             return bytes(self._data[len(self._data) - count:])
@@ -543,7 +546,7 @@ def _evict(current: LogFile, keep: set[str]) -> None:
 
 
 def load(path: Path) -> LogFile:
-    """Open `path`: a `.wpilog` as it is, or a Driver Station log (`.dslog`/`.dsevents`) converted in memory.
+    """Open `path`: a `.wpilog` as it is, a `.wpilogxz` unpacked in memory, or a Driver Station log (`.dslog`/`.dsevents`) converted in memory.
 
     Raises WPILogError: when the file is not a valid log.
     """
