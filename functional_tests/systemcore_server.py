@@ -183,6 +183,9 @@ async def run_fake(keep: bool) -> bool:
                          and paths[-2:] == [fake_module.OLDER_WPILOG, fake_module.NOT_A_LOG], listing)
             report.check("marks the file the robot is writing", [f for f in listing.get("files", []) if f.get("active")] == [
                 {"path": fake_module.NEWEST_WPILOG, "mb": 0.0, "kind": "wpilog", "active": True}], listing)
+            kinds = {f["path"]: f["kind"] for f in listing.get("files", [])}
+            report.check("a compressed `.wpilogxz` is kind wpilog and notes.xz is other",
+                         kinds.get(fake_module.PACKED_WPILOG) == "wpilog" and kinds.get(fake_module.NOT_A_LOG) == "other", listing)
 
             dry = await call(c, "systemcore_logs_prune", {"keep_newest": 1, "kind": "hoot"})
             report.check("prune keeps what is not downloaded yet (dry run, nothing chosen)", dry.get("dry_run") is True and dry.get("count") == 0, dry)

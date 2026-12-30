@@ -18,11 +18,11 @@ from frc_mcp_core.folders import (
     too_broad,
     walk_folders,
 )
+from frc_mcp_core.log_files import WPILOG_SUFFIXES
 from frc_mcp_core.settings import Capability, env_megabytes, nonblank
 from frc_mcp_core.toolset import Toolset
-from frc_mcp_wpilib.wpilog_writer import SUFFIX
 
-from . import dslog, xzlog
+from . import dslog
 from .errors import WPILogError
 
 FOLDERS = AllowedFolders("WPILOG_DIR", WPILogError)  # the shared rule for which folders may be read from
@@ -60,7 +60,7 @@ def max_log_bytes() -> int:
 
 
 def _is_log(file_name: str) -> bool:
-    return file_name.lower().endswith((SUFFIX, *xzlog.SUFFIXES, *dslog.SUFFIXES))
+    return file_name.lower().endswith((*WPILOG_SUFFIXES, *dslog.SUFFIXES))
 
 
 def search_roots(folder: str | None) -> list[Path]:
@@ -105,7 +105,7 @@ def resolve_log(name: str) -> Path:
     roots = log_roots()
     where = ", ".join(str(r) for r in roots)
     if not _is_log(name):
-        raise WPILogError(f"Only {', '.join((SUFFIX, *xzlog.SUFFIXES, dslog.DSLOG))} and {dslog.DSEVENTS} files can be opened; {name!r} is not one.")
+        raise WPILogError(f"Only {', '.join((*WPILOG_SUFFIXES, dslog.DSLOG))} and {dslog.DSEVENTS} files can be opened; {name!r} is not one.")
     given = expanded(name, WPILogError)
 
     def same(p: Path) -> bool:  # a session is listed by one of its two files; either name finds it
