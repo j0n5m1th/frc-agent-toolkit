@@ -141,7 +141,10 @@ async def drive_match_log(state: dict[str, Any], proof: Proof) -> None:
         "CLI check of the practice log",
         "set WPILOG_DIR to this run's logs folder, then uv run --project plugins/frc --python 3.13 frc-mcp wpilog check practice.wpilog",
         {"exit": check.returncode, "stdout": check.stdout},
-        check.returncode == 0 and "enabled in auto: 2.0 s to 17.0 s" in check.stdout,
+        check.returncode == 0
+        and "30.0 s" in check.stdout
+        and "enabled in auto: 2.0 s to 17.0 s" in check.stdout
+        and "enabled in teleop: 19.0 s to 29.0 s" in check.stdout,
     )
     env = {"WPILOG_DIR": state["logs"]}
     async with client("mcp-wpilib-wpilog", env) as session:
@@ -223,6 +226,16 @@ async def drive_setup_check(state: dict[str, Any], proof: Proof) -> None:
         and doctor_line_ok(text, "ok", "jfr")
         and doctor_line_ok(text, "skipped", "nt4")
         and doctor_exit_acceptable(doctor.returncode, text),
+    )
+    log_check = uv_run(
+        ["frc-mcp", "wpilog", "check", "practice.wpilog"],
+        env={"WPILOG_DIR": state["logs"]},
+    )
+    proof.record(
+        "user checks the log server against the practice log",
+        "set WPILOG_DIR to this run's logs folder, then uv run --project plugins/frc --python 3.13 frc-mcp wpilog check practice.wpilog",
+        {"exit": log_check.returncode, "stdout": log_check.stdout, "stderr": log_check.stderr},
+        log_check.returncode == 0 and "30.0 s" in log_check.stdout,
     )
     sim = uv_run(["frc-mcp", "sim", "check"], env={"SIM_PROJECT_DIR": state["project"]})
     proof.record(

@@ -360,3 +360,57 @@ def test_the_evaluations_skill_count_guard_ignores_unrelated_pairs():
         assert "unclosed fence" in str(error)
     else:
         raise AssertionError("an unclosed fence should fail the skill-count guard")
+
+
+SERVER = re.compile(r"`([\w-]+)`")
+
+
+def needs_servers(skill: str) -> tuple[set[str], set[str]]:
+    """Required and optional servers from a skill's Needs line. Parentheses and a `plus` clause are optional."""
+    line = next((ln for ln in skill.splitlines() if ln.startswith("Needs ")), "")
+    if not line or line.startswith("Needs no server"):
+        return set(), set()
+    clause = line.removeprefix("Needs ").split(";")[0]
+    optional = {name for group in re.findall(r"\(([^)]*)\)", clause) for name in SERVER.findall(group)}
+    if " plus " in clause:
+        optional.update(SERVER.findall(clause.split(" plus ", 1)[1]))
+    return set(SERVER.findall(clause)) - optional, optional
+
+
+def table_servers(cell: str) -> tuple[set[str], set[str]]:
+    """Required and optional servers from a docs/SKILLS.md Servers cell. Optional servers sit in `(optional: ...)`."""
+    if cell == "none":
+        return set(), set()
+    optional: set[str] = set()
+    required_cell = cell
+    if match := re.search(r"\(optional:\s*([^)]+)\)", cell):
+        optional = set(SERVER.findall(match.group(1)))
+        required_cell = cell[: match.start()] + cell[match.end() :]
+    return set(SERVER.findall(required_cell)), optional
+
+
+def test_the_skills_doc_servers_column_matches_each_skill_needs_line():
+    text = (ROOT / "docs" / "SKILLS.md").read_text(encoding="utf-8")
+    rows = {m.group(1): m.group(0) for m in re.finditer(r"^\| `([\w-]+)` \|.*$", text, re.MULTILINE)}
+    skills = {path.parent.name: path.read_text(encoding="utf-8") for path in (PLUGIN / "skills").glob("*/SKILL.md")}
+    assert set(rows) == set(skills)
+    problems = []
+    for name, skill in skills.items():
+        parts = [part.strip() for part in rows[name].strip().strip("|").split("|")]
+        assert len(parts) == 3, name  # a dropped Servers cell or a stray | names the skill, instead of IndexError
+        cell = parts[2]
+        need_req, need_opt = needs_servers(skill)
+        table_req, table_opt = table_servers(cell)
+        missing_req = sorted(need_req - table_req)
+        extra_req = sorted(table_req - need_req)
+        missing_opt = sorted(need_opt - table_opt)
+        extra_opt = sorted(table_opt - need_opt)
+        if missing_req:
+            problems.append(f"{name}: Needs required {missing_req} missing from the table")
+        if extra_req:
+            problems.append(f"{name}: table lists required {extra_req} the skill does not name")
+        if missing_opt:
+            problems.append(f"{name}: Needs optional {missing_opt} missing from the table")
+        if extra_opt:
+            problems.append(f"{name}: table lists optional {extra_opt} the skill does not name")
+    assert not problems, "\n".join(problems)
