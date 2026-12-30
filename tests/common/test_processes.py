@@ -199,6 +199,21 @@ def test_a_signal_that_already_has_a_handler_is_left_alone(monkeypatch):
     assert processes.exit_on_signals() == [] and installed == {}
 
 
+def test_pid_alive_is_true_for_this_process_and_false_for_a_finished_child():
+    assert processes.pid_alive(os.getpid())
+    assert not processes.pid_alive(0)
+    child = subprocess.Popen([sys.executable, "-c", "pass"])
+    child.wait(10)
+    assert not processes.pid_alive(child.pid)
+
+
+def test_stop_process_terminates_a_running_child_and_ignores_none():
+    processes.stop_process(None)
+    proc = subprocess.Popen([sys.executable, "-c", SLEEP])
+    processes.stop_process(proc, timeout=10)
+    assert proc.poll() is not None
+
+
 def test_remembered_children_are_killed_by_the_clean_up_and_forgotten_ones_are_not(monkeypatch):
     killed: list[int] = []
     monkeypatch.setattr(processes, "kill_tree_sync", killed.append)

@@ -5,7 +5,6 @@ The fake robot (`evaluations/fake_robot.py`) is started on a free local port for
 
 import asyncio
 import shutil
-import socket
 import sys
 from pathlib import Path
 from subprocess import PIPE, STDOUT, Popen
@@ -20,18 +19,14 @@ from harness import (
     tool_names,
 )
 
+from frc_mcp_core.network import free_port
+
 READ_TOOLS = {"nt4_capture_query", "nt4_capture_start", "nt4_capture_stop", "nt4_connection", "nt4_get_values",
               "nt4_get_widgets", "nt4_inspect", "nt4_list_topics", "nt4_status", "nt4_wait_for", "nt4_watch",
               "nt4_scan", "nt4_swerve", "nt4_power", "nt4_mechanism", "nt4_correlate", "nt4_pose", "nt4_health"}
 WRITE_TOOLS = {"nt4_release_publisher", "nt4_set_value", "nt4_step"}  # listed only with NT4_ALLOW_WRITES=1, an allowed prefix and no NT4_READ_ONLY
 TOOLS = READ_TOOLS | WRITE_TOOLS
 WRITE_SETTINGS = {"NT4_ALLOW_WRITES": "1", "NT4_WRITE_PREFIXES": "/Fake/Tunable"}
-
-
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
 
 
 def start_robot(port: int) -> Popen[str]:

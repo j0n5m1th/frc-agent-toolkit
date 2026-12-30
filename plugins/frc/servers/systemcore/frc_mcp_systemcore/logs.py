@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Literal
 
+from frc_mcp_core.log_files import WPILOG_SUFFIXES
+
 from . import config, state
 from .errors import SystemcoreError
 from .ssh import Session
@@ -22,7 +24,6 @@ Kind = Literal["wpilog", "hoot", "other"]
 _WPILOG = re.compile(r"WPILIB_(\d{8})_(\d{6})")
 _STAMP = re.compile(r"(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})")
 _AKIT = re.compile(r"^akit_(\d{2})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})")  # a two-digit year; `akit_<hex>` until the clock is set
-_WPILOG_SUFFIXES = (".wpilog", ".wpilogxz", ".wpilog.xz")
 
 
 @dataclass(frozen=True)
@@ -41,7 +42,7 @@ class Entry:
 
 def kind_of(name: str) -> Kind:
     lower = name.lower()
-    if lower.endswith(_WPILOG_SUFFIXES):
+    if lower.endswith(WPILOG_SUFFIXES):
         return "wpilog"
     if lower.endswith(".hoot"):
         return "hoot"

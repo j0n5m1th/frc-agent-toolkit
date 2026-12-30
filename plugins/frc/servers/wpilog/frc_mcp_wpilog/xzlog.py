@@ -9,10 +9,12 @@ import lzma
 from dataclasses import dataclass
 from pathlib import Path
 
+from frc_mcp_core.log_files import WPILOGXZ, WPILOGXZ_SUFFIXES
+
 from .errors import WPILogError
 
-SUFFIX = ".wpilogxz"
-SUFFIXES = (SUFFIX, ".wpilog.xz")  # the second is what the `xz` command makes of a .wpilog
+SUFFIX = WPILOGXZ
+SUFFIXES = WPILOGXZ_SUFFIXES
 _READ_BYTES = 1 << 18
 _PIECE_BYTES = 1 << 12  # unpacked at a time: damaged data loses at most this much of what came before it
 _DECODER_BYTES = 256 << 20  # the file says how much memory its decoder needs; the strongest preset (9) needs 65 MB

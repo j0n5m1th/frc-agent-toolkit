@@ -1,6 +1,5 @@
 """`frc-mcp demo robot` (`frc_mcp_nt4.demo`): the practice robot starts on a free port, says what to type, and serves a readable topic."""
 
-import socket
 import subprocess
 import sys
 import threading
@@ -9,15 +8,10 @@ import time
 import ntcore
 import pytest
 
+from frc_mcp_core.network import free_port
 from frc_mcp_nt4 import config, demo
 
 START = "from frc_mcp_core.command import main; raise SystemExit(main(['demo', 'robot', '--port', sys.argv[1]]))"
-
-
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
 
 
 def test_the_default_port_is_the_nt4_servers_own_default_and_port_can_be_changed():
