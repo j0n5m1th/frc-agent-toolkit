@@ -257,6 +257,111 @@ def test_the_skills_doc_lists_every_skill_and_marks_the_ones_the_user_starts():
         assert ("**You start it.**" in rows[name]) == ("disable-model-invocation: true" in skill), name
 
 
+def plugin_skill_start_counts() -> tuple[int, int]:
+    """Skills the model may start by itself, and the total, from the skills folder and `disable-model-invocation`."""
+    texts = [path.read_text(encoding="utf-8") for path in (PLUGIN / "skills").glob("*/SKILL.md")]
+    gated = sum("disable-model-invocation: true" in text for text in texts)
+    return len(texts) - gated, len(texts)
+
+
+SKILL_COUNT_HINT = re.compile(r"\bgated\b|\bungated\b|invoc|by (?:itself|themselves)|\bstart(?:s|ed|ing)?\b", re.I)
+SKILL_COUNT_PAIR = re.compile(r"(\d+) of the (\d+)")
+
+
+def evaluations_readme_skill_count_pairs(text: str) -> list[tuple[int, int]]:
+    """`X of the Y` pairs when this sentence or the one before, in the same paragraph, names skills, or the section heading does and the pair sentence has a skill-count hint."""
+    pairs: list[tuple[int, int]] = []
+    section = ""
+    previous = ""
+    paragraph: list[str] = []
+    in_fence = False
+
+    def flush() -> None:
+        nonlocal previous
+        if not paragraph:
+            return
+        block = "\n".join(paragraph)
+        paragraph.clear()
+        for sentence in re.split(r"(?<=[.!?])\s+", block):
+            sentence_skills = bool(re.search(r"skills?", sentence, re.I))
+            previous_skills = bool(re.search(r"skills?", previous, re.I))
+            heading_skills = bool(re.search(r"skills?", section, re.I))
+            skill_count_wording = bool(re.search(r"\bgated\b|\bungated\b|by (?:itself|themselves)|\bstart(?:s|ed|ing)?\b", sentence, re.I))
+            previous = sentence
+            if not (sentence_skills or previous_skills or (heading_skills and skill_count_wording)):
+                continue
+            clauses = [clause for clause in re.split(r"[,;:()]", sentence) if clause.strip()]
+            for index, clause in enumerate(clauses):
+                found = SKILL_COUNT_PAIR.findall(clause)
+                if not found:
+                    continue
+                nearby = " ".join(clauses[max(0, index - 1) : index + 2])
+                if SKILL_COUNT_HINT.search(nearby):
+                    pairs.extend((int(started), int(of_total)) for started, of_total in found)
+
+    for line in text.splitlines():
+        stripped = line.lstrip()
+        if stripped.startswith("```") or stripped.startswith("~~~"):
+            flush()
+            in_fence = not in_fence
+            section = ""
+            previous = ""
+            continue
+        if in_fence:
+            continue
+        if re.match(r" {0,3}#{1,6}(?:\s|$)", line):
+            flush()
+            section = line
+            previous = ""
+        elif not line.strip():
+            flush()
+            previous = ""
+        else:
+            paragraph.append(line)
+    flush()
+    assert not in_fence, "evaluations/README.md has an unclosed fence"
+    return pairs
+
+
+def test_evaluations_readme_skill_counts_match_the_plugin():
+    """`X of the Y` in a skill-start sentence of the evaluations README has to match the plugin."""
+    can_start, total = plugin_skill_start_counts()
+    assert total > 0 and 0 < can_start <= total
+    text = (ROOT / "evaluations" / "README.md").read_text(encoding="utf-8")
+    stale = [pair for pair in evaluations_readme_skill_count_pairs(text) if pair != (can_start, total)]
+    assert not stale, f"evaluations/README.md says {stale} skills can start; the plugin has {can_start} of the {total}"
+
+
+def test_the_evaluations_skill_count_guard_ignores_unrelated_pairs():
+    assert evaluations_readme_skill_count_pairs("2 of the 3 servers were measured.") == []
+    assert evaluations_readme_skill_count_pairs("when 8 skills could start by themselves; now 9 of the 13 can") == [(9, 13)]
+    assert evaluations_readme_skill_count_pairs("the plugin has 23 skills and 9 of the 13 are ungated") == [(9, 13)]
+    assert evaluations_readme_skill_count_pairs("Skill startup is 560 of the 2500 token cap.") == []
+    assert evaluations_readme_skill_count_pairs("With skills loaded at startup, 2 of the 3 servers were measured.") == []
+    assert evaluations_readme_skill_count_pairs("The plugin ships 23 skills; 4 are gated behind disable-model-invocation; 9 of the 13 can start by themselves.") == [(9, 13)]
+    assert evaluations_readme_skill_count_pairs("The plugin has 23 skills, and 2 of the 3 evaluation servers were measured.") == []
+    assert evaluations_readme_skill_count_pairs("The plugin has 23 skills. 9 of the 13 can start by themselves.") == [(9, 13)]
+    assert evaluations_readme_skill_count_pairs("The plugin has 23 skills. 2 of the 3 servers were measured.") == []
+    assert evaluations_readme_skill_count_pairs("The plugin has 23 skills.\n\n## Tools\n\n4 of the 13 tools block model invocation.") == []
+    assert evaluations_readme_skill_count_pairs("The plugin has 23 skills.\n\n## Tools\n\n4 of the 13 tools can start by themselves.") == []
+    assert evaluations_readme_skill_count_pairs("The plugin has 23 skills.\n\n4 of the 13 tools can start by themselves.") == []
+    assert evaluations_readme_skill_count_pairs("## Overview\n\nThe plugin has 23 skills.\n\n9 of the 13 can start by themselves.") == []
+    assert evaluations_readme_skill_count_pairs("## Skills\n\n9 of the 13 can start by themselves.") == [(9, 13)]
+    assert evaluations_readme_skill_count_pairs("## Skills\n\nThe plugin is documented here.\n\n4 of the 13 tools block model invocation.") == []
+    assert evaluations_readme_skill_count_pairs("```bash\n# The plugin has 23 skills\nuv run pytest\n```\n\n9 of the 13 can start by themselves.") == []
+    assert evaluations_readme_skill_count_pairs("The plugin has 23 skills.\n\n```bash\nuv run pytest\n```\n\n9 of the 13 can start by themselves.") == []
+    assert evaluations_readme_skill_count_pairs("The plugin has 23 skills.\n\n```bash\nuv run pytest\n```\n\n4 of the 13 tools block model invocation.") == []
+    assert evaluations_readme_skill_count_pairs("## Skills\n\nThe plugin is documented here.\n\n9 of the 13 can start by themselves.") == [(9, 13)]
+    assert evaluations_readme_skill_count_pairs(" ## Skills\n\n9 of the 13 can start by themselves.") == [(9, 13)]
+    assert evaluations_readme_skill_count_pairs("## Skills\n\n\t# not a heading\n\n9 of the 13 can start by themselves.") == [(9, 13)]
+    try:
+        evaluations_readme_skill_count_pairs("```bash\nuv run pytest\n")
+    except AssertionError as error:
+        assert "unclosed fence" in str(error)
+    else:
+        raise AssertionError("an unclosed fence should fail the skill-count guard")
+
+
 SERVER = re.compile(r"`([\w-]+)`")
 
 
