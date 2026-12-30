@@ -5,8 +5,10 @@ import math
 import sys
 from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
-from subprocess import DEVNULL, Popen, TimeoutExpired
+from subprocess import DEVNULL, Popen
 from typing import NoReturn
+
+from frc_mcp_core.processes import stop_process
 
 ROOT = Path(__file__).resolve().parent.parent
 FAKE_ROBOT_SCRIPT = ROOT / "evaluations" / "fake_robot.py"
@@ -52,17 +54,6 @@ def _spawn_fake_robot(port: int, extra_args: Iterable[str]) -> Popen:
     )
 
 
-def stop_process(proc: Popen, timeout: float = STOP_TIMEOUT_S) -> None:
-    """Terminate a child, escalating to kill if it does not exit within `timeout` seconds."""
-    if proc.poll() is None:
-        proc.terminate()
-    try:
-        proc.wait(timeout=timeout)
-    except TimeoutExpired:
-        proc.kill()
-        proc.wait(timeout=timeout)
-
-
 @contextlib.contextmanager
 def fake_robot_process(port: int, extra_args: Iterable[str] = ()) -> Iterator[Popen]:
     """Run evaluations/fake_robot.py on `port` (output discarded) for the with-block, then stop it.
@@ -75,4 +66,4 @@ def fake_robot_process(port: int, extra_args: Iterable[str] = ()) -> Iterator[Po
     try:
         yield proc
     finally:
-        stop_process(proc)
+        stop_process(proc, timeout=STOP_TIMEOUT_S)
